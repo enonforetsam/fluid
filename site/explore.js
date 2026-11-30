@@ -174,7 +174,48 @@ document.addEventListener('keydown', event => {
 media.addEventListener('change', event => setMotion(!event.matches));
 window.addEventListener('popstate', () => { readLocation(); renderLooks(); });
 window.addEventListener('pagehide', event => { if (!event.persisted) { hero?.destroy(); hover?.destroy(); } });
-import('./pixel-hero.js').then(({ mountPixelHero }) => mountPixelHero($('pixelHero'))).catch(() => { $('pixelHeroStatus').textContent = 'Enjoy the still artwork, or explore the collections below.'; });
+// The logo's squares are windows onto a live look. It steps through the whole catalogue,
+// one look at a time, and stops with the hero's own Pause, reduced motion, or no WebGL.
+const LOGO_LOOK_SECONDS = 6;
+function mountLogoArt() {
+  const root = $('pixelHero'), host = $('pixelHeroArt'), row = $('pixelHeroLookRow'), link = $('pixelHeroLook');
+  if (!root || !host || root.dataset.ready !== 'true') return;
+  const layers = [node('div'), node('div')];
+  host.append(...layers);
+  const arts = [null, null];
+  let index = Math.max(0, LOOKS.findIndex(look => look.id === 'bloom')), front = 0, swap = 0;
+  const playing = () => root.dataset.playing === 'true';
+  const params = look => ({ look: look.name, seed: look.seed ?? 42, paused: !playing() });
+  function caption(look) { link.textContent = title(look); link.href = studioUrl(look); row.hidden = false; }
+  function show(layer, look) {
+    if (arts[layer]) arts[layer].set(params(look)); else arts[layer] = createFluid(layers[layer], params(look));
+    if (playing()) arts[layer].play(); else arts[layer].pause();
+  }
+  function next() {
+    if (!playing() || swap) return;
+    const back = front; front = 1 - front; index = (index + 1) % LOOKS.length;
+    const look = LOOKS[index];
+    try { show(front, look); } catch { front = back; return; }
+    layers[front].style.zIndex = '2'; layers[back].style.zIndex = '1';
+    layers[front].dataset.shown = 'true'; caption(look);
+    swap = setTimeout(() => { swap = 0; layers[back].dataset.shown = 'false'; arts[back]?.pause(); }, 1000);
+  }
+  try {
+    show(0, LOOKS[index]);
+  } catch { host.replaceChildren(); return; } // no WebGL: the squares keep their own tones
+  layers[0].dataset.shown = 'true'; caption(LOOKS[index]);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    root.dataset.fill = 'live'; root.dispatchEvent(new Event('pixelhero:fill'));
+  }));
+  const timer = setInterval(next, LOGO_LOOK_SECONDS * 1000);
+  const watcher = new MutationObserver(() => { if (playing()) arts[front]?.play(); else arts.forEach(art => art?.pause()); });
+  watcher.observe(root, { attributes: true, attributeFilter: ['data-playing'] });
+  window.addEventListener('pagehide', event => {
+    if (event.persisted) return;
+    clearInterval(timer); clearTimeout(swap); watcher.disconnect(); arts.forEach(art => art?.destroy());
+  });
+}
+import('./pixel-hero.js').then(({ mountPixelHero }) => { mountPixelHero($('pixelHero')); try { mountLogoArt(); } catch { /* the squares keep their own tones */ } }).catch(() => { $('pixelHeroStatus').textContent = 'Enjoy the still artwork, or explore the collections below.'; });
 if ('IntersectionObserver' in window) {
   const studyObserver = new IntersectionObserver(entries => {
     heroVisible = entries.some(entry => entry.isIntersecting);

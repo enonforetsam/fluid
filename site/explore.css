@@ -56,3 +56,14 @@ html[data-dither="on"] img[data-dither-still]:not([data-dither-still="failed"]){
 .dither-toggle-icon{width:12px;height:12px;border:1px solid currentColor;border-radius:2px}
 .dither-toggle[aria-pressed=true] .dither-toggle-icon{background:repeating-conic-gradient(currentColor 0 25%,transparent 0 50%) 0 0/6px 6px}
 @media(max-width:359px){.explore-page .header-tools .studio-link{display:none}}
+
+/* The logo's squares are windows onto a live look. Two half-size layers crossfade behind the pixel canvas. */
+.pixel-hero-art{position:absolute;inset:1px;overflow:hidden;opacity:0;pointer-events:none;isolation:isolate}
+.pixel-hero[data-fill="live"] .pixel-hero-art{opacity:1}
+.pixel-hero-art>div{position:absolute;left:0;top:0;width:50%;height:50%;transform:scale(2);transform-origin:0 0;opacity:0;transition:opacity .9s var(--ease)}
+.pixel-hero-art>div[data-shown="true"]{opacity:1}
+/* Dark looks would swallow the wordmark, so no square is ever darker than this grey. */
+.pixel-hero-art::after{content:"";position:absolute;inset:0;z-index:3;background:#383838;mix-blend-mode:lighten}
+.pixel-hero-look{text-align:center;font-size:var(--text-xs);line-height:1.5;color:var(--subtle);margin-top:var(--s2)}
+.pixel-hero-look a{display:inline-flex;align-items:center;min-height:44px;padding-inline:var(--s1);color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+@media(prefers-reduced-motion:reduce){.pixel-hero-art>div{transition:none}}

@@ -4,7 +4,7 @@ const mounted = new WeakMap();
 const SHAPES = Object.freeze({fluid: 0, wave: 3, orbit: 5, bloom: 7});
 const NAMES = Object.freeze({fluid: 'Fluid', wave: 'Wave', orbit: 'Orbit', bloom: 'Bloom'});
 const DESCRIPTIONS = Object.freeze({
-  fluid: 'The Fluid wordmark made from tiny peach and cream squares.',
+  fluid: 'The Fluid wordmark made from tiny squares.',
   wave: 'The same squares gathered into a flowing ribbon.',
   orbit: 'The same squares gathered into three intersecting tilted orbits.',
   bloom: 'The same squares gathered into a six-petal bloom.',
@@ -50,6 +50,7 @@ export function mountPixelHero(root) {
   let toSquare = square;
   const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let reduced = Boolean(media?.matches);
+  let sheet = '#000';
   const count = PIXEL_POINTS.length;
   const current = new Float32Array(count * 2);
   const from = new Float32Array(count * 2);
@@ -138,8 +139,19 @@ export function mountPixelHero(root) {
       context.imageSmoothingEnabled = false;
       const half = square / 2;
       const phase = motionTime / 1000;
+      // With a live artwork behind the stage, the canvas becomes a sheet of the page colour
+      // and every square is a window cut through it. Otherwise the squares carry their own tone.
+      const windows = root.dataset.fill === 'live';
+      if (windows) {
+        context.save();
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.fillStyle = sheet;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.restore();
+        context.globalCompositeOperation = 'destination-out';
+      }
       for (let tone = 0; tone < groups.length; tone++) {
-        context.fillStyle = PIXEL_META.colors[tone];
+        context.fillStyle = windows ? '#000' : PIXEL_META.colors[tone];
         for (const n of groups[tone]) {
           const x = current[n * 2], y = current[n * 2 + 1];
           const dx = reduced ? 0 : Math.sin(y * .018 + phase * .85) * 4 + Math.cos((x + y) * .009 - phase * .55) * 2;
@@ -147,6 +159,7 @@ export function mountPixelHero(root) {
           context.fillRect(x + dx - half, y + dy - half, square, square);
         }
       }
+      context.globalCompositeOperation = 'source-over';
       if (root.dataset.ready !== 'true') root.dataset.ready = 'true';
       if (root.dataset.renderer !== 'canvas') root.dataset.renderer = 'canvas';
       if (controls?.hidden) controls.hidden = false;
@@ -256,6 +269,10 @@ export function mountPixelHero(root) {
     syncMotion();
     describe();
   }
+  function onFill() {
+    sheet = getComputedStyle(document.body).backgroundColor || '#000';
+    draw();
+  }
   function onPageHide() { pageSuspended = true; stop(); syncMotion(); }
   function onPageShow() { pageSuspended = false; measure(); resume(); }
   function onScrollFallback() {
@@ -279,6 +296,7 @@ export function mountPixelHero(root) {
   for (const button of buttons) { button.disabled = false; button.addEventListener('click', onClick); }
   describe();
   motionButton?.addEventListener('click', toggleMotion);
+  root.addEventListener('pixelhero:fill', onFill);
   resizeObserver?.observe(canvas);
   intersectionObserver?.observe(canvas);
   window.addEventListener('resize', measure, {passive: true});
@@ -304,6 +322,8 @@ export function mountPixelHero(root) {
     if (media?.removeEventListener) media.removeEventListener('change', onMotion);
     else media?.removeListener?.(onMotion);
     motionButton?.removeEventListener('click', toggleMotion);
+    root.removeEventListener('pixelhero:fill', onFill);
+    delete root.dataset.fill;
     if (motionButton) motionButton.hidden = true;
     root.dataset.playing = 'false';
     for (const button of buttons) { button.removeEventListener('click', onClick); button.disabled = true; }
