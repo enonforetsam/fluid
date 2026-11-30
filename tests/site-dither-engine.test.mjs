@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { parseShareHash } from "../site/vendor/fluid-core/src/hash.js";
 import { DITHER_STYLES, SCREENS } from "../site/vendor/fluid-core/src/generated/data.js";
@@ -53,5 +54,25 @@ test("the Studio and the bundled core share the same dither shader code", async 
   for (const text of ["uniform float u_ditherStyle;", "uniform float u_ditherInks;", "float dt = ditherThreshold(floor(gl_FragCoord.xy / cd));"]) {
     assert.ok(FSRC.includes(text), text);
     assert.ok(studio.includes(text), text);
+  }
+});
+
+test("the house mix names real looks, real styles, and leaves finished looks alone", async () => {
+  const sandbox = {};
+  vm.runInNewContext(await readFile(SITE + "dither-mix.js", "utf8"), { window: sandbox });
+  const mix = sandbox.FLUID_DITHER_MIX;
+  const catalogue = JSON.parse(await readFile(SITE + "catalogue.json", "utf8"));
+  const looks = new Map(catalogue.looks.map((look) => [look.id, look]));
+  const ids = Object.keys(mix);
+  assert.ok(ids.length >= 8 && ids.length < catalogue.looks.length / 2, "a mix, not everything");
+  for (const [id, style] of Object.entries(mix)) {
+    const look = looks.get(id);
+    assert.ok(look, `unknown look ${id}`);
+    assert.ok(DITHER_STYLES.includes(style), `unknown style ${style}`);
+    // Paint, metal, paper and print looks are the point of those looks; they stay as designed.
+    assert.ok(!["paint-paper", "surfaces-street", "print-pixels"].includes(look.collection), id);
+  }
+  for (const page of ["index.html", "studio.html"]) {
+    assert.match(await readFile(SITE + page, "utf8"), /<script src="dither-mix\.js"><\/script>/, page);
   }
 });

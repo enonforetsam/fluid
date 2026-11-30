@@ -2283,6 +2283,7 @@
   .panel .materialControls input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   @media(max-width:600px){.panel .knobgrid.materialControls{grid-template-columns:1fr}}
 </style>
+<script src="dither-mix.js"></script>
 <script src="studio-bridge.js" defer></script>
 
 <style id="fluid-site-integration">
@@ -2946,7 +2947,7 @@
     </div>
     <button id="scrNext" class="stripBtn" aria-label="Scroll screens right">&#8250;</button>
     </div>
-    <label class="cnote" style="display:flex;align-items:center;gap:6px;margin:8px 0 2px;cursor:pointer"><input id="ditherDefault" type="checkbox" checked> Open every look dithered</label>
+    <label class="cnote" style="display:flex;align-items:center;gap:6px;margin:8px 0 2px;cursor:pointer"><input id="ditherDefault" type="checkbox" checked> Open selected looks as dithers</label>
     <div id="ditherStyleGroup" hidden>
     <div class="exGroupLabel">Dither style</div>
     <div class="striprow">
@@ -7273,12 +7274,10 @@ Array.prototype.forEach.call(document.querySelectorAll('.lensBtn'), function(b){
   box.checked = studioDitherDefault();
   box.addEventListener('change', function(){
     try { if (box.checked){ localStorage.removeItem('fluid:dither'); } else { localStorage.setItem('fluid:dither', 'off'); } } catch(e){}
-    /* apply to the piece on screen too, unless it uses another screen on purpose */
-    if (box.checked && state.screen === 0){ state.screen = 3; }
-    else if (!box.checked && state.screen === 3){ state.screen = 0; }
-    markLook(null);
+    /* switching it off also clears the dither on the piece in view; switching it on waits for the next look */
+    if (!box.checked && state.screen === 3){ state.screen = 0; markLook(null); }
     syncControls();
-    setStatus(box.checked ? 'DITHER ON — every look opens as a two-ink dither' : 'DITHER OFF — looks open as designed');
+    setStatus(box.checked ? 'DITHER MIX ON — selected looks open as dithers' : 'DITHER MIX OFF — every look opens as designed');
   });
 })();
 Array.prototype.forEach.call(document.querySelectorAll('.ditherBtn'), function(b){
@@ -7795,6 +7794,15 @@ var DITHER_STYLE_MAX = DITHER_STYLES.length - 1;
 function studioDitherDefault(){
   try { return localStorage.getItem('fluid:dither') !== 'off'; } catch(e){ return true; }
 }
+/* The house mix (dither-mix.js) names the looks that open as a dither and the style for each.
+   Returns the style index, or -1 when the look opens as designed. */
+function studioMixStyle(lk){
+  if (!lk || lk.screen || !studioDitherDefault()){ return -1; }
+  var name = (window.FLUID_DITHER_MIX || {})[studioSlug(lk.label)];
+  if (!name){ return -1; }
+  for (var i = 0; i < DITHER_STYLES.length; i++){ if (DITHER_STYLES[i].toLowerCase() === name){ return i; } }
+  return -1;
+}
 /* A selected recipe resets its material defaults before controls are synchronized. */
 function applyLook(lk, btn){
   var p = lk.p;
@@ -7805,7 +7813,10 @@ function applyLook(lk, btn){
   if (!state.hasTex){ state.liq = p[9]; state.mix = p[10]; }
   state.ar = p[11] || 1;
   state.field = lk.field || 0;
-  state.screen = lk.screen || (studioDitherDefault() ? 3 : 0);
+  var mixStyle = studioMixStyle(lk);
+  state.screen = lk.screen || (mixStyle >= 0 ? 3 : 0);
+  state.ditherStyle = mixStyle >= 0 ? mixStyle : (lk.ditherStyle || 0);
+  state.ditherInks = lk.ditherInks || 2;
   state.thresh = lk.thresh != null ? lk.thresh : 0.5;
   /* a look is a complete recipe: it sets (or clears) the material finish and math lens too */
   state.material = lk.material || 0;
@@ -10590,6 +10601,7 @@ function studioLookHash(lk,options){
   while(a.length<39){a.push(0);}
   if(options.seed!=null&&isFinite(+options.seed)){a[8]=Math.max(3,Math.min(92,+options.seed));}
   a[12]=0;a[13]=0;a[14]=lk.field||0;a[15]=options.screen!=null?options.screen:(lk.screen||0);
+  if(a[15]===3&&options.ditherStyle!=null){a[19]=options.ditherStyle;}
   a[7]=options.palette!=null?options.palette:(custom?8:lk.p[7]);
   if(custom){for(var i=0;i<4;i++){a[20+i]=parseInt(lk.cols[i].replace('#',''),16);}}
   a[24]=+(Number(lk.thresh==null?0.5:lk.thresh)-0.5).toFixed(2);
@@ -10627,8 +10639,9 @@ var studioFromCatalogue=false;
 var bootHash = window.location.hash;
 var fromHash = parseHash();
 if(!fromHash&&studioEntryLook){
-  /* a plain catalogue visit follows the Dither preference; creation modes and ?dither=off keep the look as designed */
-  bootHash=studioLookHash(studioEntryLook,{seed:studioEntrySeed,screen:(!studioEntryLook.screen&&!studioEntryMode&&studioEntryParams.get('dither')!=='off'&&studioDitherDefault())?3:null});
+  /* a plain catalogue visit follows the house dither mix; creation modes and ?dither=off keep the look as designed */
+  var studioEntryMix=(!studioEntryMode&&studioEntryParams.get('dither')!=='off')?studioMixStyle(studioEntryLook):-1;
+  bootHash=studioLookHash(studioEntryLook,{seed:studioEntrySeed,screen:studioEntryMix>=0?3:null,ditherStyle:studioEntryMix>=0?studioEntryMix:null});
   fromHash=parseHash(bootHash);studioFromCatalogue=true;
   state.text='';logoImg=null;state.hasTex=0;state.userSource=false;
 }

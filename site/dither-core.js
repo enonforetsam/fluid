@@ -18,6 +18,8 @@ export const DITHER_DEFAULTS = Object.freeze({
 export const MAX_DITHER_PIXELS = 16_777_216;
 export const MAX_DITHER_DIMENSION = 32_768;
 
+/** A Bayer threshold matrix (values 0..size²-1, row-major) for a power-of-two size. */
+export function bayerMatrix(size) { return bayer(size); }
 function bayer(size) {
   let matrix = [0];
   for (let side = 1; side < size; side *= 2) {

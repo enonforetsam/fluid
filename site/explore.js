@@ -33,12 +33,15 @@ function image(look) {
   const img = node('img');
   img.src = look.thumbnail; img.alt = ''; img.width = 800; img.height = 500;
   img.loading = 'lazy'; img.decoding = 'async';
-  return ditherStill(img);
+  return ditherStill(img, mixStyle(look));
 }
+// The house mix: some looks open as a dither in the style that suits them; the rest stay as designed.
+function mixStyle(look) { return window.FLUID_DITHER_MIX?.[look.id] || null; }
 // Live previews use the engine's own dither screen; looks keep their two leading colours.
 function liveParams(look, paused) {
   const params = { look: look.name, seed: look.seed ?? 42, paused };
-  if (ditherOn()) params.screen = 'dither';
+  const style = ditherOn() ? mixStyle(look) : null;
+  if (style) { params.screen = 'dither'; params.ditherStyle = style; }
   return params;
 }
 function drawCollections() {
@@ -116,6 +119,7 @@ function setHero(id) {
   const look = lookById.get(id); if (!look) return;
   heroId = id;
   $('heroStill').src = look.thumbnail; $('heroStill').alt = `${title(look)} — ${look.description}`;
+  ditherStill($('heroStill'), mixStyle(look));
   $('heroTitle').textContent = title(look); $('heroLink').href = $('heroTitle').href = studioUrl(look);
   $('heroLink').setAttribute('aria-label', `Open ${title(look)} in the studio`);
   $('heroCollection').textContent = collectionById.get(look.collection)?.name.toUpperCase(); $('heroMedium').textContent = look.description;
@@ -179,5 +183,5 @@ if ('IntersectionObserver' in window) {
   studyObserver.observe($('heroLink'));
   window.addEventListener('pagehide', event => { if (!event.persisted) studyObserver.disconnect(); });
 } else heroVisible = true;
-ditherStill($('heroStill')); showDither(ditherOn());
+showDither(ditherOn());
 readLocation(); drawCollections(); renderLooks(); setHero('monsoon'); setMotion(motion);
