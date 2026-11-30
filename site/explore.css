@@ -44,3 +44,15 @@
 .pixel-motion-button{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;gap:var(--s2);min-width:76px;min-height:44px;padding:var(--s2) var(--s3);border:1px solid var(--line);border-radius:var(--pill);background:transparent;color:var(--muted);font-size:var(--text-xs)}
 .pixel-motion-button:hover:not(:disabled){border-color:var(--subtle);opacity:1}.pixel-motion-button[aria-pressed=true]{background:var(--surface-raised)}
 @media(max-width:760px){.pixel-hero-meta{gap:var(--s2)}.pixel-hero-meta .pixel-hero-status{max-width:24ch}}
+
+/* Fluid Dither: a crisp two-ink still covers each thumbnail; the picture stays underneath as the fallback. */
+.dither-still{position:absolute;left:0;top:0;max-width:none;image-rendering:pixelated;pointer-events:none}
+html[data-dither="off"] .dither-still{display:none}
+html[data-dither="on"] img[data-dither-still]:not([data-dither-still="failed"]){opacity:0}
+.header-tools{display:flex;align-items:center;gap:var(--s4);margin-left:auto}
+.site-header .header-tools .studio-link{margin-left:0}
+.dither-toggle{color:var(--muted);font-size:var(--text-xs);padding-inline:var(--s3);white-space:nowrap}
+.dither-toggle[aria-pressed=true]{color:var(--ink)}
+.dither-toggle-icon{width:12px;height:12px;border:1px solid currentColor;border-radius:2px}
+.dither-toggle[aria-pressed=true] .dither-toggle-icon{background:repeating-conic-gradient(currentColor 0 25%,transparent 0 50%) 0 0/6px 6px}
+@media(max-width:359px){.explore-page .header-tools .studio-link{display:none}}

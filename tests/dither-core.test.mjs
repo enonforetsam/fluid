@@ -51,7 +51,7 @@ for (const algorithm of DITHER_ALGORITHMS) {
   });
 }
 
-test("the five algorithms produce distinct patterns on a gradient", () => {
+test("every algorithm produces a distinct pattern on a gradient", () => {
   const source = gradient(97, 37);
   const patterns = DITHER_ALGORITHMS.map((algorithm) =>
     Buffer.from(renderMono(source, { algorithm }).data).toString("base64"));

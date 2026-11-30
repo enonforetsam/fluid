@@ -2946,6 +2946,7 @@
     </div>
     <button id="scrNext" class="stripBtn" aria-label="Scroll screens right">&#8250;</button>
     </div>
+    <label class="cnote" style="display:flex;align-items:center;gap:6px;margin:8px 0 2px;cursor:pointer"><input id="ditherDefault" type="checkbox" checked> Open every look dithered</label>
     <div class="exGroupLabel">Finish</div>
     <div class="striprow">
     <button id="matPrev" class="stripBtn" aria-label="Scroll finishes left">&#8249;</button>
@@ -7193,6 +7194,20 @@ Array.prototype.forEach.call(document.querySelectorAll('.lensBtn'), function(b){
     setStatus(LENS_STATUS[state.lens]);
   });
 });
+(function(){
+  var box = document.getElementById('ditherDefault');
+  if (!box){ return; }
+  box.checked = studioDitherDefault();
+  box.addEventListener('change', function(){
+    try { if (box.checked){ localStorage.removeItem('fluid:dither'); } else { localStorage.setItem('fluid:dither', 'off'); } } catch(e){}
+    /* apply to the piece on screen too, unless it uses another screen on purpose */
+    if (box.checked && state.screen === 0){ state.screen = 3; }
+    else if (!box.checked && state.screen === 3){ state.screen = 0; }
+    markLook(null);
+    syncControls();
+    setStatus(box.checked ? 'DITHER ON — every look opens as a two-ink dither' : 'DITHER OFF — looks open as designed');
+  });
+})();
 Array.prototype.forEach.call(document.querySelectorAll('.screenBtn'), function(b){
   b.addEventListener('click', function(){
     state.screen = parseInt(b.getAttribute('data-screen'), 10);
@@ -7684,6 +7699,11 @@ function markLook(b){
   activeLookBtn = b || null;
   if (b){ b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
 }
+/* Fluid Dither: looks open on the dither screen unless the visitor turned the preference off.
+   The key is shared with the Explore page's Dither switch. */
+function studioDitherDefault(){
+  try { return localStorage.getItem('fluid:dither') !== 'off'; } catch(e){ return true; }
+}
 /* A selected recipe resets its material defaults before controls are synchronized. */
 function applyLook(lk, btn){
   var p = lk.p;
@@ -7694,7 +7714,7 @@ function applyLook(lk, btn){
   if (!state.hasTex){ state.liq = p[9]; state.mix = p[10]; }
   state.ar = p[11] || 1;
   state.field = lk.field || 0;
-  state.screen = lk.screen || 0;
+  state.screen = lk.screen || (studioDitherDefault() ? 3 : 0);
   state.thresh = lk.thresh != null ? lk.thresh : 0.5;
   /* a look is a complete recipe: it sets (or clears) the material finish and math lens too */
   state.material = lk.material || 0;
@@ -10474,7 +10494,7 @@ function studioLookHash(lk,options){
   var a=lk.p.slice(0,12),custom=!!lk.cols&&options.palette==null;
   while(a.length<39){a.push(0);}
   if(options.seed!=null&&isFinite(+options.seed)){a[8]=Math.max(3,Math.min(92,+options.seed));}
-  a[12]=0;a[13]=0;a[14]=lk.field||0;a[15]=lk.screen||0;
+  a[12]=0;a[13]=0;a[14]=lk.field||0;a[15]=options.screen!=null?options.screen:(lk.screen||0);
   a[7]=options.palette!=null?options.palette:(custom?8:lk.p[7]);
   if(custom){for(var i=0;i<4;i++){a[20+i]=parseInt(lk.cols[i].replace('#',''),16);}}
   a[24]=+(Number(lk.thresh==null?0.5:lk.thresh)-0.5).toFixed(2);
@@ -10512,7 +10532,8 @@ var studioFromCatalogue=false;
 var bootHash = window.location.hash;
 var fromHash = parseHash();
 if(!fromHash&&studioEntryLook){
-  bootHash=studioLookHash(studioEntryLook,{seed:studioEntrySeed});
+  /* a plain catalogue visit follows the Dither preference; creation modes and ?dither=off keep the look as designed */
+  bootHash=studioLookHash(studioEntryLook,{seed:studioEntrySeed,screen:(!studioEntryLook.screen&&!studioEntryMode&&studioEntryParams.get('dither')!=='off'&&studioDitherDefault())?3:null});
   fromHash=parseHash(bootHash);studioFromCatalogue=true;
   state.text='';logoImg=null;state.hasTex=0;state.userSource=false;
 }

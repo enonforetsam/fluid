@@ -174,7 +174,7 @@
       <section class="docs-section" aria-labelledby="dither-api-heading">
         <p class="eyebrow">08 / IMAGE DITHERING</p>
         <h2 id="dither-api-heading">A different kind of texture.</h2>
-        <p><a href="./dither.html">Open the dither generator</a> to convert a local image into two colours. Try ordered 4×4 or 8×8 patterns, Floyd–Steinberg, Atkinson, or a clean threshold. Tune pixel size, brightness, contrast, ink and paper, then export a PNG.</p>
+        <p><a href="./dither.html">Open the dither generator</a> to convert a local image into two colours. Try 15 styles: ordered grids, halftone dots, line screens, grain, six kinds of error diffusion, or a clean threshold. Tune pixel size, brightness, contrast, ink and paper, then export a PNG.</p>
         <p>The dependency-free <code>dither-core.js</code> module also works on its own. It takes an RGBA byte buffer and returns a new one. Dark tones become foreground ink; light tones become background paper. The source buffer is unchanged and alpha is preserved.</p>
         <pre class="code-block"><code>import { ditherImage } from './dither-core.js';
 
@@ -191,7 +191,7 @@ const result = ditherImage(source, {
 context.putImageData(new ImageData(
   result.data, result.width, result.height
 ), 0, 0);</code></pre>
-        <p>Algorithm names are <code>ordered4</code>, <code>ordered8</code>, <code>floyd</code>, <code>atkinson</code> and <code>threshold</code>. Brightness and contrast range from −100 to 100; threshold ranges from 0 to 255. The generator runs processing in a worker, limits uploads to 25 MB / 40 megapixels, and caps export at 2048 pixels on the longest edge. Pixel-size resampling belongs to the editor, rather than the core function. No image is uploaded to a server.</p>
+        <p>Algorithm names are <code>ordered2</code>, <code>ordered4</code>, <code>ordered8</code>, <code>halftone</code>, <code>dots</code>, <code>lines</code>, <code>diagonal</code>, <code>grain</code>, <code>floyd</code>, <code>atkinson</code>, <code>jarvis</code>, <code>stucki</code>, <code>burkes</code>, <code>sierra</code> and <code>threshold</code>; <code>DITHER_ALGORITHMS</code> lists them. Brightness and contrast range from −100 to 100; threshold ranges from 0 to 255. The generator runs processing in a worker, limits uploads to 25 MB / 40 megapixels, and caps export at 2048 pixels on the longest edge. Pixel-size resampling belongs to the editor, rather than the core function. No image is uploaded to a server.</p>
       </section>
     </main>
 

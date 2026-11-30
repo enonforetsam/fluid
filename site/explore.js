@@ -1,5 +1,6 @@
 import { COLLECTIONS, LOOKS } from './catalogue.js';
 import { createFluid } from './vendor/fluid-core/src/index.js';
+import { ditherOn, ditherStill, onDitherChange, setDither } from './dither-mode.js';
 
 const $ = id => document.getElementById(id);
 const lookById = new Map(LOOKS.map(look => [look.id, look]));
@@ -32,7 +33,13 @@ function image(look) {
   const img = node('img');
   img.src = look.thumbnail; img.alt = ''; img.width = 800; img.height = 500;
   img.loading = 'lazy'; img.decoding = 'async';
-  return img;
+  return ditherStill(img);
+}
+// Live previews use the engine's own dither screen; looks keep their two leading colours.
+function liveParams(look, paused) {
+  const params = { look: look.name, seed: look.seed ?? 42, paused };
+  if (ditherOn()) params.screen = 'dither';
+  return params;
 }
 function drawCollections() {
   const fragment = document.createDocumentFragment();
@@ -66,7 +73,7 @@ function previewCard(target, look) {
   if (!motion || matchMedia('(hover: none)').matches) return;
   try {
     hoverTarget = target; target.querySelector('.art-preview').append(hoverHost); hero?.pause();
-    const params = { look: look.name, seed: look.seed ?? 42, paused: false };
+    const params = liveParams(look, false);
     if (hover) hover.set(params); else hover = createFluid(hoverHost, params);
     hover.play();
   } catch {
@@ -118,7 +125,7 @@ function setHero(id) {
   });
   if (!heroVisible && !hero) return;
   try {
-    const params = { look: look.name, seed: look.seed ?? 42, paused: !motion || !heroVisible };
+    const params = liveParams(look, !motion || !heroVisible);
     if (hero) hero.set(params); else hero = createFluid($('heroCanvas'), params);
     if (motion && heroVisible && !hoverTarget) hero.play(); else hero.pause();
   } catch {
@@ -151,6 +158,11 @@ $('allFilter').addEventListener('click', () => resetLibrary('all'));
 $('activeCollection').addEventListener('click', () => resetLibrary('all'));
 $('clearSearch').addEventListener('click', () => { resetLibrary('all'); $('searchLooks').focus(); });
 $('motionToggle').addEventListener('click', () => setMotion(!motion));
+function showDither(on) {
+  $('ditherToggle').setAttribute('aria-pressed', String(on)); $('ditherState').textContent = on ? 'on' : 'off';
+}
+$('ditherToggle').addEventListener('click', () => setDither(!ditherOn()));
+onDitherChange(on => { showDither(on); stopHover(); setHero(heroId); });
 document.querySelectorAll('[data-hero]').forEach(button => button.addEventListener('click', () => setHero(button.dataset.hero)));
 document.addEventListener('keydown', event => {
   if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !/INPUT|TEXTAREA|SELECT/.test(event.target.tagName) && !event.target.isContentEditable) { event.preventDefault(); $('searchLooks').focus(); }
@@ -167,4 +179,5 @@ if ('IntersectionObserver' in window) {
   studyObserver.observe($('heroLink'));
   window.addEventListener('pagehide', event => { if (!event.persisted) studyObserver.disconnect(); });
 } else heroVisible = true;
+ditherStill($('heroStill')); showDither(ditherOn());
 readLocation(); drawCollections(); renderLooks(); setHero('monsoon'); setMotion(motion);

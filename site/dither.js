@@ -12,10 +12,20 @@ const palettes = {
   cobalt: ['#243cba', '#f5eedb'], peach: ['#ff916a', '#241e25']
 };
 const descriptions = {
+  ordered2: 'The chunkiest grid. Five bold steps from dark to light.',
   ordered4: 'A repeating grid with a classic printed texture.',
   ordered8: 'A finer ordered pattern with more steps between light and dark.',
+  halftone: 'Round dots on the diagonal, like a newspaper photograph.',
+  dots: 'A square grid of dots that swell with the light.',
+  lines: 'Horizontal lines that thicken into tone, like an engraving.',
+  diagonal: 'Slanted lines with the feel of a hand-cut print.',
+  grain: 'A fine, even grain with no repeating grid.',
   floyd: 'Even, scattered grain that keeps the detail in your image.',
   atkinson: 'Light, airy dots with the feel of an early Macintosh.',
+  jarvis: 'A wider, softer scatter for smooth skies and skin.',
+  stucki: 'Clean, crisp grain with sharp edges.',
+  burkes: 'A quick, lively scatter with a little more bite.',
+  sierra: 'Balanced grain that sits between soft and sharp.',
   threshold: 'Two clean tones. No grain, just light and shadow.'
 };
 const defaults = { Algorithm: 'ordered4', Size: '3', Brightness: '0', Contrast: '0', Threshold: '128', Ink: palettes.paper[0], Paper: palettes.paper[1], Invert: false };
