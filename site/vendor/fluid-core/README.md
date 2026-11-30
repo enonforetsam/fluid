@@ -69,6 +69,9 @@ createFluid(el, {
   // a third engine, blended onto layer 2's result — it needs `layer` to do anything
   layer2: { field: 'topo', blend: 'multiply', mix: 0.3 },
   screen: 'hex',            // square | hex | ascii | dither | glitch
+  ditherStyle: 'halftone',  // with screen 'dither': fine | classic | chunky | halftone | dots |
+                            //   lines | diagonal | hatch | grain
+  inks: 3,                  // with screen 'dither': 2 (default), 3 or 4 palette colours
   material: 'watercolor',   // also glass, metal, sand, liquid, molten, paint, graffiti,
                             // charcoal, pastel, ink, ceramic, or none
   substrate: 'paper',       // none | canvas | paper | concrete | stone | wood | plaster

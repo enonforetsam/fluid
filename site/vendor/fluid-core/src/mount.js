@@ -7,7 +7,7 @@
  * static, pixel-count cap, context-loss recovery).
  */
 import { VSRC, FSRC } from './generated/shader.js';
-import { FIELDS, PALETTES, PALETTES_RGB, SCREENS, MATERIALS, SUBSTRATES, BLENDS, LENSES, LOOKS } from './generated/data.js';
+import { FIELDS, PALETTES, PALETTES_RGB, SCREENS, DITHER_STYLES, MATERIALS, SUBSTRATES, BLENDS, LENSES, LOOKS } from './generated/data.js';
 
 /* hard cap on physical pixels rendered (a 4K frame); DPR is scaled down past it */
 const MAX_PIXEL_COUNT = 3840 * 2160;
@@ -36,6 +36,7 @@ const DEFAULTS = {
   pal: 0, cols: null,
   speed: 0.6, zoom: 1.6, warp: 4.5, grain: 0.06,
   pixel: 1, dot: 10, dots: 0, thresh: 0.5,
+  ditherStyle: 0, ditherInks: 2,
   seed: null
 };
 
@@ -135,7 +136,8 @@ export class FluidMount {
       s.dots ? 1 : 0, s.pal, +s.seed.toFixed(2),
       0.8, 0.85, +ar.toFixed(4), 0,
       embed ? 1 : 0, s.field, s.screen,
-      0, 0, Math.round(s.sym || 0), 0
+      0, 0, Math.round(s.sym || 0),
+      s.screen === 3 ? (s.ditherStyle || 0) + 10 * ((s.ditherInks || 2) - 2) : 0   /* [19] dither style + 10 x (inks - 2) */
     ];
     if (s.pal === 8){
       a.push(packCol(s.cols[0]), packCol(s.cols[1]), packCol(s.cols[2]), packCol(s.cols[3]));
@@ -255,6 +257,16 @@ export class FluidMount {
       /* the square screen only shows once pixel > 1.5 — give it a visible default */
       if (p.pixel == null && p.look == null && sc > 0 && s.pixel <= 1.5){ s.pixel = 6; }
     }
+    if (p.ditherStyle != null){
+      const ds = slugIndex(DITHER_STYLES, p.ditherStyle);
+      if (ds < 0){ throw new Error('fluid-core: unknown ditherStyle — valid: ' + DITHER_STYLES.join(', ')); }
+      s.ditherStyle = ds;
+    }
+    if (p.inks != null){
+      const inks = Math.round(+p.inks);
+      if (!(inks >= 2 && inks <= 4)){ throw new Error('fluid-core: inks must be 2, 3 or 4'); }
+      s.ditherInks = inks;
+    }
     if (p.material != null){
       const mt = slugIndex(MATERIALS, p.material);
       if (mt < 0){ throw new Error('fluid-core: unknown material — valid: ' + MATERIALS.join(', ')); }
@@ -318,7 +330,7 @@ export class FluidMount {
     gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
     this.U = {};
-    ['u_res', 'u_time', 'u_seed', 'u_scale', 'u_warp', 'u_sym', 'u_pixel', 'u_dots', 'u_dot', 'u_dither', 'u_grain',
+    ['u_res', 'u_time', 'u_seed', 'u_scale', 'u_warp', 'u_sym', 'u_pixel', 'u_dots', 'u_dot', 'u_dither', 'u_ditherStyle', 'u_ditherInks', 'u_grain',
      'u_pal', 'u_c0', 'u_c1', 'u_c2', 'u_c3', 'u_tex', 'u_hasTex', 'u_texAspect', 'u_liq', 'u_mix', 'u_split',
      'u_field', 'u_field2', 'u_blend', 'u_layerMix', 'u_field3', 'u_blend2', 'u_layerMix2', 'u_screen', 'u_material', 'u_substrate', 'u_materialAmt', 'u_textureScale', 'u_relief', 'u_substrateAmt', 'u_lens', 'u_lensAmt', 'u_glyph', 'u_pan', 'u_mouse',
      'u_mouseAmt', 'u_mouseMode', 'u_rec', 'u_mask', 'u_hasMask', 'u_maskBg', 'u_maskBg2', 'u_maskGrad'
@@ -384,6 +396,8 @@ export class FluidMount {
     gl.uniform1f(U.u_dots, s.dots);
     gl.uniform1f(U.u_dot, s.dot * k);
     gl.uniform1f(U.u_dither, s.thresh);
+    gl.uniform1f(U.u_ditherStyle, s.ditherStyle || 0);
+    gl.uniform1f(U.u_ditherInks, s.ditherInks || 2);
     gl.uniform1f(U.u_grain, s.grain);
     gl.uniform1i(U.u_pal, s.pal);
     const cc = s.pal === 8 && s.cols ? s.cols : (PALETTES_RGB[s.pal] || PALETTES_RGB[0]);

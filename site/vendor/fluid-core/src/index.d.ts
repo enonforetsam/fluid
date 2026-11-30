@@ -47,6 +47,10 @@ export interface FluidParams {
   dot?: number;
   dots?: number;
   thresh?: number;
+  /** With screen 'dither': 'fine' | 'classic' | 'chunky' | 'halftone' | 'dots' | 'lines' | 'diagonal' | 'hatch' | 'grain' or index 0..8. */
+  ditherStyle?: string | number;
+  /** With screen 'dither': how many palette colours to use, 2 (default), 3 or 4. */
+  inks?: number;
   /** kaleidoscope fold 0..12 */
   sym?: number;
   seed?: number;
@@ -82,6 +86,7 @@ export declare const FIELD_STATUS: string[];
 export declare const PALETTES: string[];
 export declare const PALETTES_RGB: number[][][];
 export declare const SCREENS: string[];
+export declare const DITHER_STYLES: string[];
 export declare const MATERIALS: string[];
 export declare const SUBSTRATES: string[];
 export declare const LENSES: string[];

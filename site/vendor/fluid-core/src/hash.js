@@ -7,7 +7,7 @@
  * [9,10], aspect [11]) don't affect a mounted piece and are not returned,
  * except `ar`, which callers may use to size their container.
  */
-import { PALETTES_RGB, FIELDS, LENSES, MATERIALS, SUBSTRATES } from './generated/data.js';
+import { PALETTES_RGB, FIELDS, LENSES, MATERIALS, SUBSTRATES, DITHER_STYLES } from './generated/data.js';
 
 function unpackCol(v){
   v = Math.max(0, Math.round(v));
@@ -52,6 +52,9 @@ export function parseShareHash(hash){
     field: n.length > 14 ? clampInt(n[14], 0, FIELD_MAX) : 0,
     screen: n.length > 15 ? clampInt(n[15], 0, 4) : 0,
     sym: n.length > 18 ? clampInt(n[18], 0, 12) : 0,
+    /* [19] = dither style + 10 x (inks - 2); zero in every link made before dither styles */
+    ditherStyle: n.length > 19 ? Math.min(DITHER_STYLES.length - 1, Math.max(0, Math.round(n[19])) % 10) : 0,
+    inks: n.length > 19 ? 2 + Math.min(2, Math.floor(Math.max(0, Math.round(n[19])) / 10)) : 2,
     thresh: n.length > 24 ? Math.max(0, Math.min(1, 0.5 + n[24])) : 0.5,
     material: n.length > 28 ? clampInt(n[28], 0, MATERIALS.length - 1) : 0,
     lens: n.length > 29 ? clampInt(n[29], 0, LENS_MAX) : 0,

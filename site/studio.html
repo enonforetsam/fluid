@@ -2947,6 +2947,32 @@
     <button id="scrNext" class="stripBtn" aria-label="Scroll screens right">&#8250;</button>
     </div>
     <label class="cnote" style="display:flex;align-items:center;gap:6px;margin:8px 0 2px;cursor:pointer"><input id="ditherDefault" type="checkbox" checked> Open every look dithered</label>
+    <div id="ditherStyleGroup" hidden>
+    <div class="exGroupLabel">Dither style</div>
+    <div class="striprow">
+    <button id="dthPrev" class="stripBtn" aria-label="Scroll dither styles left">&#8249;</button>
+    <div class="fieldstrip" id="ditherStrip">
+      <button class="fieldBtn ditherBtn on" data-dither="0" title="Fine" aria-label="Fine dither" aria-pressed="true"><span>Fine</span></button>
+      <button class="fieldBtn ditherBtn" data-dither="1" title="Classic" aria-label="Classic dither" aria-pressed="false"><span>Classic</span></button>
+      <button class="fieldBtn ditherBtn" data-dither="2" title="Chunky" aria-label="Chunky dither" aria-pressed="false"><span>Chunky</span></button>
+      <button class="fieldBtn ditherBtn" data-dither="3" title="Halftone" aria-label="Halftone dither" aria-pressed="false"><span>Halftone</span></button>
+      <button class="fieldBtn ditherBtn" data-dither="4" title="Dots" aria-label="Dots dither" aria-pressed="false"><span>Dots</span></button>
+      <button class="fieldBtn ditherBtn" data-dither="5" title="Lines" aria-label="Lines dither" aria-pressed="false"><span>Lines</span></button>
+      <button class="fieldBtn ditherBtn" data-dither="6" title="Diagonal" aria-label="Diagonal dither" aria-pressed="false"><span>Diagonal</span></button>
+      <button class="fieldBtn ditherBtn" data-dither="7" title="Hatch" aria-label="Hatch dither" aria-pressed="false"><span>Hatch</span></button>
+      <button class="fieldBtn ditherBtn" data-dither="8" title="Grain" aria-label="Grain dither" aria-pressed="false"><span>Grain</span></button>
+    </div>
+    <button id="dthNext" class="stripBtn" aria-label="Scroll dither styles right">&#8250;</button>
+    </div>
+    <div class="exGroupLabel">Inks</div>
+    <div class="striprow">
+    <div class="fieldstrip" id="inkStrip">
+      <button class="fieldBtn inkBtn on" data-inks="2" title="2 inks" aria-label="2 inks" aria-pressed="true"><span>2 inks</span></button>
+      <button class="fieldBtn inkBtn" data-inks="3" title="3 inks" aria-label="3 inks" aria-pressed="false"><span>3 inks</span></button>
+      <button class="fieldBtn inkBtn" data-inks="4" title="4 inks" aria-label="4 inks" aria-pressed="false"><span>4 inks</span></button>
+    </div>
+    </div>
+    </div>
     <div class="exGroupLabel">Finish</div>
     <div class="striprow">
     <button id="matPrev" class="stripBtn" aria-label="Scroll finishes left">&#8249;</button>
@@ -3274,6 +3300,7 @@ var state = {
   liq:0.8, mix:0.85,
   ar:1,
   field:0, screen:0, sym:0, material:0,
+  ditherStyle:0, ditherInks:2,
   lens:0, lensAmt:1,
   substrate:0, materialAmt:1, textureScale:1, relief:1, substrateAmt:0.55,
   field2:0, blend:0, layerMix:0,
@@ -3311,6 +3338,8 @@ var FSRC = [
   'uniform float u_dots;',
   'uniform float u_dot;',
   'uniform float u_dither;',
+  'uniform float u_ditherStyle;',
+  'uniform float u_ditherInks;',
   'uniform float u_grain;',
   'uniform int   u_pal;',
   'uniform vec3  u_c0;',
@@ -3917,6 +3946,24 @@ var FSRC = [
   'float bayer2(vec2 a){ a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }',
   'float bayer4(vec2 a){ return bayer2(0.5 * a) * 0.25 + bayer2(a); }',
   'float bayer8(vec2 a){ return bayer4(0.5 * a) * 0.25 + bayer2(a); }',
+  '/* dither styles: one threshold in 0..1 per dither cell q.',
+  '   0 fine (Bayer 8), 1 classic (Bayer 4), 2 chunky (Bayer 2), 3 halftone, 4 dots,',
+  '   5 lines, 6 diagonal, 7 hatch, 8 grain. Unknown values fall back to grain. */',
+  'float ditherThreshold(vec2 q){',
+  '  float s = u_ditherStyle;',
+  '  if (s < 0.5){ return bayer8(q); }',
+  '  if (s < 1.5){ return bayer4(q); }',
+  '  if (s < 2.5){ return bayer2(q); }',
+  '  if (s < 3.5){ return 0.5 - 0.25 * (cos(6.2831853 * (q.x + q.y + 1.0) / 8.0) + cos(6.2831853 * (q.x - q.y) / 8.0)); }',
+  '  if (s < 4.5){ return 0.5 - 0.25 * (cos(6.2831853 * (q.x + 0.5) / 6.0) + cos(6.2831853 * (q.y + 0.5) / 6.0)); }',
+  '  if (s < 5.5){ return abs(fract((q.y + 0.5) / 6.0) - 0.5) * 2.0; }',
+  '  if (s < 6.5){ return abs(fract((q.x + q.y + 0.5) / 6.0) - 0.5) * 2.0; }',
+  '  if (s < 7.5){',
+  '    float m = 2.0 * min(abs(fract((q.x + q.y + 0.5) / 6.0) - 0.5), abs(fract((q.x - q.y + 0.5) / 6.0) - 0.5));',
+  '    return 1.0 - (1.0 - m) * (1.0 - m);',
+  '  }',
+  '  return fract(52.9829189 * fract(dot(q, vec2(0.06711056, 0.00583715))));',
+  '}',
   '/* evaluate any engine by index — lets the base + a second Layer share the field switch.',
   '   out disp = noise-domain displacement (only the noise engine fills it; used by the photo melt). */',
   'float fieldOf(int eng, vec2 p, float t, out vec2 disp){',
@@ -4451,12 +4498,20 @@ var FSRC = [
   '    col *= texture2D(u_glyph, guv).r;',
   '  }',
   '',
-  '  /* 5c - ordered dither: quantize the field to a 2-tone palette (c1 -> c3).',
+  '  /* 5c - dither: quantize the field to 2, 3 or 4 palette inks through the chosen style.',
   '     Threshold biases the field so the bright dots grow denser or sparser. */',
   '  if (u_screen == 3){',
   '    float cd = max(u_pixel, 3.0);',
-  '    float bit = step(bayer8(gl_FragCoord.xy / cd), clamp(f + (u_dither - 0.5), 0.0, 1.0));',
-  '    col = mix(u_c1, u_c3, bit);',
+  '    float dv = clamp(f + (u_dither - 0.5), 0.0, 1.0);',
+  '    float dt = ditherThreshold(floor(gl_FragCoord.xy / cd));',
+  '    if (u_ditherInks < 2.5){',
+  '      col = mix(u_c1, u_c3, step(dt, dv));',
+  '    } else {',
+  '      float steps = u_ditherInks < 3.5 ? 2.0 : 3.0;',
+  '      float ink = min(steps, floor(dv * steps) + step(dt + 0.0001, fract(dv * steps)));',
+  '      if (u_ditherInks < 3.5){ col = ink < 0.5 ? u_c1 : (ink < 1.5 ? u_c2 : u_c3); }',
+  '      else { col = ink < 0.5 ? u_c0 : (ink < 1.5 ? u_c1 : (ink < 2.5 ? u_c2 : u_c3)); }',
+  '    }',
   '  }',
   '',
   '  /* 5d - glitch: chromatic-aberration on the field contours, black elsewhere (RGB channel split) */',
@@ -4566,7 +4621,7 @@ if (gl){
   gl.enableVertexAttribArray(aPos);
   gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
-  ['u_res','u_time','u_seed','u_scale','u_warp','u_lens','u_lensAmt','u_sym','u_pixel','u_dots','u_dot','u_dither','u_grain',
+  ['u_res','u_time','u_seed','u_scale','u_warp','u_lens','u_lensAmt','u_sym','u_pixel','u_dots','u_dot','u_dither','u_ditherStyle','u_ditherInks','u_grain',
    'u_pal','u_c0','u_c1','u_c2','u_c3','u_tex','u_hasTex','u_texAspect','u_liq','u_mix','u_split',
    'u_field','u_field2','u_blend','u_layerMix','u_field3','u_blend2','u_layerMix2','u_screen','u_material','u_substrate','u_materialAmt','u_textureScale','u_relief','u_substrateAmt','u_glyph','u_pan','u_mouse','u_mouseAmt','u_mouseMode','u_rec','u_mask','u_hasMask','u_maskBg','u_maskBg2','u_maskGrad'].forEach(function(n){
     U[n] = gl.getUniformLocation(prog, n);
@@ -5167,6 +5222,8 @@ function render(k, tgt){
   gl.uniform1f(U.u_dots, state.dots);
   gl.uniform1f(U.u_dot, state.dot * k);
   gl.uniform1f(U.u_dither, state.thresh);
+  gl.uniform1f(U.u_ditherStyle, state.ditherStyle || 0);
+  gl.uniform1f(U.u_ditherInks, state.ditherInks || 2);
   gl.uniform1f(U.u_grain, state.grain);
   gl.uniform1i(U.u_pal, state.pal);
   var cc = effectiveCols();
@@ -6102,6 +6159,21 @@ function syncControls(){
     screens[si].className = 'fieldBtn screenBtn' + (son ? ' on' : '');
     screens[si].setAttribute('aria-pressed', son ? 'true' : 'false');
   }
+  var ditherGroup = document.getElementById('ditherStyleGroup');
+  if (ditherGroup){
+    ditherGroup.hidden = state.screen !== 3;
+    var dbs = document.querySelectorAll('.ditherBtn'), ibs = document.querySelectorAll('.inkBtn'), di, don;
+    for (di = 0; di < dbs.length; di++){
+      don = parseInt(dbs[di].getAttribute('data-dither'), 10) === (state.ditherStyle || 0);
+      dbs[di].className = 'fieldBtn ditherBtn' + (don ? ' on' : '');
+      dbs[di].setAttribute('aria-pressed', don ? 'true' : 'false');
+    }
+    for (di = 0; di < ibs.length; di++){
+      don = parseInt(ibs[di].getAttribute('data-inks'), 10) === (state.ditherInks || 2);
+      ibs[di].className = 'fieldBtn inkBtn' + (don ? ' on' : '');
+      ibs[di].setAttribute('aria-pressed', don ? 'true' : 'false');
+    }
+  }
   var mats = document.querySelectorAll('.materialBtn');
   for (var mi = 0; mi < mats.length; mi++){
     var mon = parseInt(mats[mi].getAttribute('data-material'), 10) === (state.material || 0);
@@ -6779,6 +6851,7 @@ initStrip('mathStrip', 'mathPrev', 'mathNext');
 /* no initStrip for the palettes — they are a grid now, with nothing to scroll */
 initStrip('cursorGrid', 'curPrev', 'curNext');
 initStrip('screenStrip', 'scrPrev', 'scrNext');
+initStrip('ditherStrip', 'dthPrev', 'dthNext');
 initStrip('matStrip', 'matPrev', 'matNext');
 /* ---------- explore shelf: a fresh shelf of pieces nobody has seen, every time ----------
    This was 28 hand-picked pieces with checked-in thumbnails, which meant the same 28 forever.
@@ -7208,12 +7281,28 @@ Array.prototype.forEach.call(document.querySelectorAll('.lensBtn'), function(b){
     setStatus(box.checked ? 'DITHER ON — every look opens as a two-ink dither' : 'DITHER OFF — looks open as designed');
   });
 })();
+Array.prototype.forEach.call(document.querySelectorAll('.ditherBtn'), function(b){
+  b.addEventListener('click', function(){
+    state.ditherStyle = Math.min(DITHER_STYLE_MAX, Math.max(0, parseInt(b.getAttribute('data-dither'), 10) || 0));
+    markLook(null);
+    syncControls();
+    setStatus('DITHER STYLE — ' + DITHER_STYLES[state.ditherStyle].toUpperCase());
+  });
+});
+Array.prototype.forEach.call(document.querySelectorAll('.inkBtn'), function(b){
+  b.addEventListener('click', function(){
+    state.ditherInks = Math.min(4, Math.max(2, parseInt(b.getAttribute('data-inks'), 10) || 2));
+    markLook(null);
+    syncControls();
+    setStatus('DITHER INKS — ' + state.ditherInks + ' palette colours');
+  });
+});
 Array.prototype.forEach.call(document.querySelectorAll('.screenBtn'), function(b){
   b.addEventListener('click', function(){
     state.screen = parseInt(b.getAttribute('data-screen'), 10);
     markLook(null);
     syncControls();
-    setStatus(['SQUARE SCREEN — pixels + optional dots','HEX SCREEN — honeycomb mosaic','ASCII SCREEN — luminance maps to glyphs','DITHER SCREEN — Bayer 2-tone; tune Threshold','GLITCH SCREEN — RGB-split contours; Threshold = density'][state.screen]);
+    setStatus(['SQUARE SCREEN — pixels + optional dots','HEX SCREEN — honeycomb mosaic','ASCII SCREEN — luminance maps to glyphs','DITHER SCREEN — pick a style and inks; tune Threshold','GLITCH SCREEN — RGB-split contours; Threshold = density'][state.screen]);
   });
 });
 Array.prototype.forEach.call(document.querySelectorAll('.materialBtn'), function(b){
@@ -7701,6 +7790,8 @@ function markLook(b){
 }
 /* Fluid Dither: looks open on the dither screen unless the visitor turned the preference off.
    The key is shared with the Explore page's Dither switch. */
+var DITHER_STYLES = ['Fine','Classic','Chunky','Halftone','Dots','Lines','Diagonal','Hatch','Grain'];
+var DITHER_STYLE_MAX = DITHER_STYLES.length - 1;
 function studioDitherDefault(){
   try { return localStorage.getItem('fluid:dither') !== 'off'; } catch(e){ return true; }
 }
@@ -8531,7 +8622,8 @@ function buildHash(embedFlag){
     +state.liq.toFixed(2), +state.mix.toFixed(2), +(+state.ar).toFixed(4), pi,
     embedFlag ? 1 : 0, state.field, state.screen,
     +state.panX.toFixed(3), +state.panY.toFixed(3),
-    Math.round(state.sym || 0), 0                 /* [18] symmetry (kaleido fold), [19] reserved */
+    Math.round(state.sym || 0),                   /* [18] symmetry (kaleido fold) */
+    state.screen === 3 ? (state.ditherStyle || 0) + 10 * ((state.ditherInks || 2) - 2) : 0   /* [19] dither style + 10 x (inks - 2) */
   ];
   /* custom palette: append the 4 packed gradient stops as slots [20..23].
      pal===8 forces them to stay (minLen 24) so a black-ending custom never trims. */
@@ -8617,7 +8709,10 @@ function parseHash(src){
   state.panX = n.length > 16 ? Math.max(-0.5, Math.min(0.5, n[16])) : 0;
   state.panY = n.length > 17 ? Math.max(-0.5, Math.min(0.5, n[17])) : 0;
   state.sym = n.length > 18 ? Math.min(12, Math.max(0, Math.round(n[18]))) : 0;
-  /* [18] symmetry; [19] reserved; custom palette stops at [20..23] (pal===8 only) */
+  /* [18] symmetry; [19] dither style + 10 x (inks - 2); custom palette stops at [20..23] (pal===8 only) */
+  var ditherCode = n.length > 19 ? Math.max(0, Math.round(n[19])) : 0;
+  state.ditherStyle = Math.min(DITHER_STYLE_MAX, ditherCode % 10);
+  state.ditherInks = 2 + Math.min(2, Math.floor(ditherCode / 10));
   if (state.pal === 8 && n.length > 23){
     state.cols = [unpackCol(n[20]), unpackCol(n[21]), unpackCol(n[22]), unpackCol(n[23])];
   } else if (state.pal === 8){
@@ -9073,7 +9168,7 @@ function buildStandaloneHTML(){
   var P = {
     speed:+state.speed.toFixed(3), scale:+state.scale.toFixed(3), warp:+state.warp.toFixed(2),
     sym:Math.round(state.sym || 0), pixel:Math.round(state.pixel), dots:state.dots ? 1 : 0,
-    dot:Math.round(state.dot), thresh:+state.thresh.toFixed(3), grain:+state.grain.toFixed(3),
+    dot:Math.round(state.dot), thresh:+state.thresh.toFixed(3), ditherStyle:state.ditherStyle || 0, ditherInks:state.ditherInks || 2, grain:+state.grain.toFixed(3),
     pal:state.pal, cols:[r4(cc[0]), r4(cc[1]), r4(cc[2]), r4(cc[3])],
     field:state.field, field2:state.field2 || 0, blend:state.blend || 0,
     layerMix:+(state.layerMix || 0).toFixed(3),
@@ -9089,11 +9184,11 @@ function buildStandaloneHTML(){
     "gl.getExtension('OES_standard_derivatives');var pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);" +
     "var bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);" +
     "var al=gl.getAttribLocation(pr,'a_pos');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);var U={};" +
-    "'u_res u_time u_seed u_scale u_warp u_lens u_lensAmt u_sym u_pixel u_dots u_dot u_dither u_grain u_pal u_c0 u_c1 u_c2 u_c3 u_hasTex u_texAspect u_liq u_mix u_split u_field u_field2 u_blend u_layerMix u_field3 u_blend2 u_layerMix2 u_screen u_material u_substrate u_materialAmt u_textureScale u_relief u_substrateAmt u_glyph u_pan u_mouse u_mouseAmt u_rec u_mask u_hasMask u_maskBg'.split(' ').forEach(function(n){U[n]=gl.getUniformLocation(pr,n);});" +
+    "'u_res u_time u_seed u_scale u_warp u_lens u_lensAmt u_sym u_pixel u_dots u_dot u_dither u_ditherStyle u_ditherInks u_grain u_pal u_c0 u_c1 u_c2 u_c3 u_hasTex u_texAspect u_liq u_mix u_split u_field u_field2 u_blend u_layerMix u_field3 u_blend2 u_layerMix2 u_screen u_material u_substrate u_materialAmt u_textureScale u_relief u_substrateAmt u_glyph u_pan u_mouse u_mouseAmt u_rec u_mask u_hasMask u_maskBg'.split(' ').forEach(function(n){U[n]=gl.getUniformLocation(pr,n);});" +
     "function dt(u){var t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}dt(0);dt(2);" +
     "(function(){var ch=' .:-=+*#%@',ce=28;var c=document.createElement('canvas');c.width=ce*ch.length;c.height=ce;var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.fillStyle='#fff';x.font='bold '+Math.round(ce*0.82)+'px monospace';x.textAlign='center';x.textBaseline='middle';for(var i=0;i<ch.length;i++)x.fillText(ch.charAt(i),i*ce+ce/2,ce/2+1);var t=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);})();" +
     "gl.activeTexture(gl.TEXTURE0);gl.uniform1i(U.u_glyph,1);gl.uniform1i(U.u_mask,2);" +
-    "gl.uniform1f(U.u_seed,P.seed);gl.uniform1f(U.u_scale,P.scale);gl.uniform1f(U.u_warp,P.warp);gl.uniform1f(U.u_sym,P.sym);gl.uniform1f(U.u_dots,P.dots);gl.uniform1f(U.u_dither,P.thresh);gl.uniform1f(U.u_grain,P.grain);gl.uniform1i(U.u_pal,P.pal);" +
+    "gl.uniform1f(U.u_seed,P.seed);gl.uniform1f(U.u_scale,P.scale);gl.uniform1f(U.u_warp,P.warp);gl.uniform1f(U.u_sym,P.sym);gl.uniform1f(U.u_dots,P.dots);gl.uniform1f(U.u_dither,P.thresh);gl.uniform1f(U.u_ditherStyle,P.ditherStyle||0);gl.uniform1f(U.u_ditherInks,P.ditherInks||2);gl.uniform1f(U.u_grain,P.grain);gl.uniform1i(U.u_pal,P.pal);" +
     "gl.uniform3f(U.u_c0,P.cols[0][0],P.cols[0][1],P.cols[0][2]);gl.uniform3f(U.u_c1,P.cols[1][0],P.cols[1][1],P.cols[1][2]);gl.uniform3f(U.u_c2,P.cols[2][0],P.cols[2][1],P.cols[2][2]);gl.uniform3f(U.u_c3,P.cols[3][0],P.cols[3][1],P.cols[3][2]);" +
     "gl.uniform1f(U.u_hasTex,0);gl.uniform1f(U.u_texAspect,1);gl.uniform1f(U.u_liq,0);gl.uniform1f(U.u_mix,0);gl.uniform1f(U.u_split,0);" +
     "gl.uniform1i(U.u_field,P.field);gl.uniform1i(U.u_field2,P.field2);gl.uniform1i(U.u_blend,P.blend);gl.uniform1f(U.u_layerMix,P.layerMix);gl.uniform1i(U.u_field3,P.field3);gl.uniform1i(U.u_blend2,P.blend2);gl.uniform1f(U.u_layerMix2,P.layerMix2);gl.uniform1i(U.u_screen,P.screen);gl.uniform1i(U.u_material,P.material);gl.uniform1i(U.u_substrate,P.substrate);gl.uniform1f(U.u_materialAmt,P.materialAmt);gl.uniform1f(U.u_textureScale,P.textureScale);gl.uniform1f(U.u_relief,P.relief);gl.uniform1f(U.u_substrateAmt,P.substrateAmt);gl.uniform1i(U.u_lens,P.lens||0);gl.uniform1f(U.u_lensAmt,P.lensAmt==null?1:P.lensAmt);" +
@@ -10623,7 +10718,7 @@ var thumbFB = null, thumbTex = null, thumbPixels = null, thumbCv = null, thumbCt
    matching the hash it loads. sym and thresh were missing: set a kaleidoscope fold and every
    Explore tile rendered folded, while the pieces behind them mostly had no fold at all. */
 var THUMB_KEYS = ['field','scale','warp','grain','seed','pal','pixel','dots','screen','material','substrate','materialAmt','textureScale','relief','substrateAmt','lens','lensAmt','hasTex','t','cols','dot',
-  'field2','blend','layerMix','field3','blend2','layerMix2','sym','thresh'];
+  'field2','blend','layerMix','field3','blend2','layerMix2','sym','thresh','ditherStyle','ditherInks'];
 function palSig(){ return state.pal===8 ? '8:'+state.cols.join(',') : String(state.pal); }
 function ensureThumbGL(){
   if (thumbFB || !gl){ return !!thumbFB; }
@@ -10681,6 +10776,16 @@ function thumbSpecs(){
     jobs.push({ el: sb[i], ov: { field:c.field, screen:c.screen, pixel:c.pixel, dots:c.dots,
       scale:c.scale, warp:c.warp, grain:0.02, seed:c.seed, t:1.1, hasTex:0, dot:11 } });
   }
+  /* dither tiles: the same soft field through each style, then through 2, 3 and 4 inks */
+  var db = document.querySelectorAll('.ditherBtn'), ib = document.querySelectorAll('.inkBtn');
+  for (i = 0; i < db.length; i++){
+    jobs.push({ el: db[i], ov: { field:0, screen:3, pixel:5, dots:0, scale:1.6, warp:4.5, grain:0.02, seed:19, t:1.1, hasTex:0, dot:11,
+      ditherStyle: parseInt(db[i].getAttribute('data-dither'), 10), ditherInks:2 } });
+  }
+  for (i = 0; i < ib.length; i++){
+    jobs.push({ el: ib[i], ov: { field:0, screen:3, pixel:5, dots:0, scale:1.6, warp:4.5, grain:0.02, seed:19, t:1.1, hasTex:0, dot:11,
+      ditherStyle:0, ditherInks: parseInt(ib[i].getAttribute('data-inks'), 10) } });
+  }
   if (dots){
     jobs.push({ el: dots, ov: { field:0, screen:0, pixel:1, dots:1, dot:9, scale:1.5, warp:5.0,
       grain:0.02, seed:60, t:1.1, hasTex:0 } });
@@ -10723,6 +10828,8 @@ function renderOneThumb(job){
        threshold and must keep it */
     if (job.ov.sym == null){ state.sym = 0; }
     if (job.ov.thresh == null){ state.thresh = 0.5; }
+    if (job.ov.ditherStyle == null){ state.ditherStyle = 0; }
+    if (job.ov.ditherInks == null){ state.ditherInks = 2; }
     state.field2 = 0; state.blend = 0; state.layerMix = 0;                 /* and no layers of the user's on top of it */
     state.field3 = 0; state.blend2 = 0; state.layerMix2 = 0;
     if (job.ov.lens == null){ state.lens = 0; state.lensAmt = 1; }         /* only the math tiles preview through a lens */

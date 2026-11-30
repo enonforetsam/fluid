@@ -11,6 +11,7 @@ export const PALETTES = ["aurora","sunset","ocean","dusk","ember","mint","iris",
 /* 4 gradient stops (dark -> light) per preset palette, RGB 0..1 */
 export const PALETTES_RGB = [[[0.035,0.063,0.16],[0.05,0.42,0.45],[0.27,0.78,0.55],[0.96,0.74,0.84]],[[0.1,0.045,0.18],[0.52,0.12,0.42],[0.93,0.4,0.25],[0.99,0.84,0.52]],[[0.02,0.05,0.14],[0.04,0.29,0.5],[0.18,0.66,0.76],[0.78,0.96,0.91]],[[0.085,0.078,0.2],[0.35,0.22,0.55],[0.7,0.49,0.77],[0.97,0.8,0.87]],[[0.035,0.02,0.02],[0.49,0.1,0.1],[0.9,0.45,0.13],[0.98,0.9,0.72]],[[0.03,0.13,0.11],[0.12,0.43,0.35],[0.45,0.83,0.67],[0.93,0.99,0.95]],[[0.04,0.03,0.1],[0.27,0.14,0.62],[0.4,0.62,0.95],[0.92,0.86,0.99]]];
 export const SCREENS = ["square","hex","ascii","dither","glitch"];
+export const DITHER_STYLES = ["fine","classic","chunky","halftone","dots","lines","diagonal","hatch","grain"];
 export const MATERIALS = ["none","glass","metal","sand","liquid","molten","paint","watercolor","graffiti","charcoal","pastel","ink","ceramic"];
 export const SUBSTRATES = ["none","canvas","paper","concrete","stone","wood","plaster"];
 /* math lens slugs by index — share-hash slot [29]. Exported so the decoder can clamp
