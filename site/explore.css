@@ -1,5 +1,5 @@
 /* Explore shares its palette, type and spacing with styles.css. */
-:root{--explore-display:clamp(3.5rem,6.1vw,6.7rem);--explore-heading:clamp(1.8rem,3vw,3rem);--explore-art-title:clamp(1.5rem,2.5vw,2.3rem);--explore-wide:1440px;--explore-art-bg:#24252a;--explore-scrim:#101112b3;--explore-art-ink:#fff;--explore-shadow:0 24px 72px #0003;--explore-small:.6875rem}
+:root{--explore-display:clamp(3.5rem,6.1vw,6.7rem);--explore-heading:clamp(1.8rem,3vw,3rem);--explore-art-title:clamp(1.5rem,2.5vw,2.3rem);--explore-wide:1440px;--explore-art-bg:#1f1f1f;--explore-scrim:#000000b3;--explore-art-ink:#fff;--explore-shadow:0 24px 72px #0003;--explore-small:.6875rem}
 .explore-page main,.explore-page .site-header,.explore-page .footer{max-width:var(--explore-wide)}
 .skip-link{position:fixed;top:var(--s3);left:var(--s4);padding:var(--s3) var(--s4);background:var(--accent);color:var(--accent-ink);z-index:20;transform:translateY(-200%)}.skip-link:focus{transform:translateY(0)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

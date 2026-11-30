@@ -32,7 +32,7 @@ function inWordmark(x,y){
   }
   return winding!==0;
 }
-const WIDTH=1000,HEIGHT=560,COLORS=['#ff916a','#ffad8c','#ffe0cc'];
+const WIDTH=1000,HEIGHT=560,COLORS=['#8f8f8f','#c9c9c9','#ffffff'];
 const scale=840/397.09,pitch=3;
 const fluid=[];
 for(let y=pitch/2;y<210.71;y+=pitch)for(let x=pitch/2;x<397.09;x+=pitch){
