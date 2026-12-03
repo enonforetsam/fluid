@@ -11309,7 +11309,10 @@ window.FluidStudio={
   var wrap = document.querySelector('.wrap');
   var canvasEl = document.getElementById('cv');
   if (!chips || !wide){ return; }
-  function present(){ try { return localStorage.getItem(KEY) === 'on'; } catch(e){ return false; } }
+  /* Present lasts for this tab only: every new visit opens docked. A choice remembered from
+     an earlier visit is cleared, since it made the Studio open full-bleed with no panels. */
+  try { localStorage.removeItem(KEY); } catch(e){}
+  function present(){ try { return sessionStorage.getItem(KEY) === 'on'; } catch(e){ return false; } }
   function button(id, label, title){
     var b = document.createElement('button');
     b.type = 'button'; b.id = id; b.className = 'dockBtn'; b.textContent = label; b.title = title;
@@ -11346,7 +11349,7 @@ window.FluidStudio={
     describe();
   }
   function togglePresent(){
-    try { if (present()){ localStorage.removeItem(KEY); } else { localStorage.setItem(KEY, 'on'); } } catch(e){}
+    try { if (present()){ sessionStorage.removeItem(KEY); } else { sessionStorage.setItem(KEY, 'on'); } } catch(e){}
     apply();
   }
   presentBtn.addEventListener('click', togglePresent);
