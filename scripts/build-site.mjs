@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 const DEFAULT_ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const SITE_FILES = Object.freeze([
   'index.html', 'studio.html', 'photo.html', 'backgrounds.html', 'developers.html', 'dither.html',
-  'styles.css', 'explore.css', 'dither.css',
+  'styles.css', 'explore.css',
   'app.js', 'engine.js', 'explore.js', 'pixel-hero.js', 'pixel-hero-points.js', 'catalogue.js', 'studio-bridge.js',
-  'dither.js', 'dither-worker.js', 'dither-core.js', 'dither-mode.js', 'dither-mix.js', 'legacy-links.js',
+  'dither-core.js', 'dither-mode.js', 'dither-mix.js', 'legacy-links.js',
   'catalogue.json', 'favicon.svg',
   'assets/anthurium.png', 'assets/fluid-wordmark.svg', 'assets/fluid-pixels.svg',
   'assets/fonts/dm-sans-latin-variable.woff2', 'assets/fonts/space-grotesk-latin-variable.woff2',

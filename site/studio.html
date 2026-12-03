@@ -2498,7 +2498,7 @@
   @media(prefers-reduced-motion:reduce){html.studio-dock .panel section .sec-body{transition:none}}
 </style>
 <body>
-<nav id="studioGlobalNav" aria-label="Fluid pages"><a href="index.html" aria-label="Fluid — explore collections">← Explore</a><a href="photo.html">Photo fire</a><a href="dither.html">Dither</a><a href="developers.html">Developers</a></nav>
+<nav id="studioGlobalNav" aria-label="Fluid pages"><a href="index.html" aria-label="Fluid — explore collections">← Explore</a><a href="photo.html">Photo fire</a><a href="developers.html">Developers</a></nav>
 <!-- ---------- stage markup: glow canvas, the chip bar with its docks, and the card the artwork sits in ---------- -->
 <div class="wrap">
   <div class="stage">
@@ -2836,7 +2836,20 @@
             <input id="mix" type="range" min="0" max="1" step="0.05" value="0.85">
           </div>
         </div>
+        <div class="knobgrid" style="grid-template-columns:1fr 1fr">
+          <div class="knobctl">
+            <div class="knob" data-for="photoBright" role="slider" aria-label="Brightness"><span class="knob-ticks"></span><span class="knob-body"></span><span class="knob-dial"></span></div>
+            <div class="knoblabel">Brightness <output id="photoBrightOut">0</output></div>
+            <input id="photoBright" type="range" min="-0.5" max="0.5" step="0.01" value="0">
+          </div>
+          <div class="knobctl">
+            <div class="knob" data-for="photoContrast" role="slider" aria-label="Contrast"><span class="knob-ticks"></span><span class="knob-body"></span><span class="knob-dial"></span></div>
+            <div class="knoblabel">Contrast <output id="photoContrastOut">0</output></div>
+            <input id="photoContrast" type="range" min="-0.9" max="2" step="0.05" value="0">
+          </div>
+        </div>
         <div class="row gap">
+          <button id="photoInvertBtn" type="button" aria-pressed="false">Invert</button>
           <button id="panResetBtn">Center image</button>
           <button id="clearBtn">Remove image</button>
         </div>
@@ -3163,6 +3176,18 @@
       <button class="fieldBtn inkBtn" data-inks="4" title="4 inks" aria-label="4 inks" aria-pressed="false"><span>4 inks</span></button>
     </div>
     </div>
+    <div class="exGroupLabel">Export as</div>
+    <select id="ditherExport" aria-label="How the dither is drawn when you export">
+      <option value="live">As shown</option>
+      <option value="floyd">Floyd–Steinberg scatter</option>
+      <option value="atkinson">Atkinson scatter</option>
+      <option value="jarvis">Jarvis–Judice–Ninke scatter</option>
+      <option value="stucki">Stucki scatter</option>
+      <option value="burkes">Burkes scatter</option>
+      <option value="sierra">Sierra scatter</option>
+      <option value="threshold">Flat threshold</option>
+    </select>
+    <p class="cnote" id="ditherExportNote" style="margin:6px 0 0">The exported image uses the pattern you see.</p>
     </div>
     <div class="exGroupLabel">Finish</div>
     <div class="striprow">
@@ -3492,6 +3517,7 @@ var state = {
   ar:1,
   field:0, screen:0, sym:0, material:0,
   ditherStyle:0, ditherInks:2,
+  photoBright:0, photoContrast:0, photoInvert:0, ditherExport:'live',
   lens:0, lensAmt:1,
   substrate:0, materialAmt:1, textureScale:1, relief:1, substrateAmt:0.55,
   field2:0, blend:0, layerMix:0,
@@ -3539,6 +3565,7 @@ var FSRC = [
   'uniform vec3  u_c3;',
   'uniform sampler2D u_tex;',
   'uniform float u_hasTex;',
+  'uniform vec3  u_photoAdj;   /* photo brightness, contrast, invert */',
   'uniform float u_texAspect;',
   'uniform float u_liq;',
   'uniform float u_mix;',
@@ -4635,6 +4662,8 @@ var FSRC = [
   '    tuv += (disp - 0.5) * u_liq * 0.25;',
   '    vec3 ts = texture2D(u_tex, clamp(tuv, 0.0, 1.0)).rgb;',
   '    float lum = dot(ts, vec3(0.299, 0.587, 0.114));',
+  '    lum = clamp((lum - 0.5) * (1.0 + u_photoAdj.y) + 0.5 + u_photoAdj.x, 0.0, 1.0);',
+  '    if (u_photoAdj.z > 0.5){ lum = 1.0 - lum; }',
   '    f = mix(f, lum, u_mix);',
   '  }',
   '',
@@ -4812,7 +4841,7 @@ if (gl){
   gl.enableVertexAttribArray(aPos);
   gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
-  ['u_res','u_time','u_seed','u_scale','u_warp','u_lens','u_lensAmt','u_sym','u_pixel','u_dots','u_dot','u_dither','u_ditherStyle','u_ditherInks','u_grain',
+  ['u_res','u_time','u_seed','u_scale','u_warp','u_lens','u_lensAmt','u_sym','u_pixel','u_dots','u_dot','u_dither','u_ditherStyle','u_ditherInks','u_photoAdj','u_grain',
    'u_pal','u_c0','u_c1','u_c2','u_c3','u_tex','u_hasTex','u_texAspect','u_liq','u_mix','u_split',
    'u_field','u_field2','u_blend','u_layerMix','u_field3','u_blend2','u_layerMix2','u_screen','u_material','u_substrate','u_materialAmt','u_textureScale','u_relief','u_substrateAmt','u_glyph','u_pan','u_mouse','u_mouseAmt','u_mouseMode','u_rec','u_mask','u_hasMask','u_maskBg','u_maskBg2','u_maskGrad'].forEach(function(n){
     U[n] = gl.getUniformLocation(prog, n);
@@ -5415,6 +5444,7 @@ function render(k, tgt){
   gl.uniform1f(U.u_dither, state.thresh);
   gl.uniform1f(U.u_ditherStyle, state.ditherStyle || 0);
   gl.uniform1f(U.u_ditherInks, state.ditherInks || 2);
+  gl.uniform3f(U.u_photoAdj, state.photoBright || 0, state.photoContrast || 0, state.photoInvert ? 1 : 0);
   gl.uniform1f(U.u_grain, state.grain);
   gl.uniform1i(U.u_pal, state.pal);
   var cc = effectiveCols();
@@ -6015,6 +6045,18 @@ function renderLayerStack(){
 bindSlider('pixel', 'pixel');
 bindSlider('dot', 'dot');
 bindSlider('thresh', 'thresh');
+bindSlider('photoBright', 'photoBright');
+bindSlider('photoContrast', 'photoContrast');
+(function(){
+  var b = document.getElementById('photoInvertBtn');
+  if (!b){ return; }
+  b.addEventListener('click', function(){
+    state.photoInvert = state.photoInvert ? 0 : 1;
+    b.setAttribute('aria-pressed', state.photoInvert ? 'true' : 'false');
+    b.classList.toggle('on', !!state.photoInvert);
+    requestRender();
+  });
+})();
 bindSlider('liq', 'liq');
 /* ---------- text controls: the word field and its clear button ---------- */
 var textInput = document.getElementById('textInput');
@@ -9747,6 +9789,33 @@ function customFromAr(ar){
     ? { id:'custom', w:2048, h:Math.round(2048 / ar) }
     : { id:'custom', w:Math.round(2048 * ar), h:2048 };
 }
+/* Scatter dithers (error diffusion) depend on every pixel before them, so they cannot run
+   live in the shader: they run once on the exported image, through the same dither-core
+   module the old Dither page used. The preview keeps the live pattern. */
+var ditherCore = null, ditherCoreLoading = null;
+function loadDitherCore(){
+  if (ditherCore || ditherCoreLoading){ return; }
+  try {
+    ditherCoreLoading = import('./dither-core.js').then(function(m){ ditherCore = m; }, function(){ ditherCoreLoading = null; });
+  } catch(e){ ditherCoreLoading = null; }
+}
+var DITHER_EXPORT_NAMES = { floyd:'Floyd–Steinberg', atkinson:'Atkinson', jarvis:'Jarvis–Judice–Ninke', stucki:'Stucki', burkes:'Burkes', sierra:'Sierra', threshold:'a flat threshold' };
+(function(){
+  var sel = document.getElementById('ditherExport'), note = document.getElementById('ditherExportNote');
+  if (!sel){ return; }
+  sel.addEventListener('change', function(){
+    state.ditherExport = sel.value;
+    var scatter = sel.value !== 'live';
+    if (scatter){ loadDitherCore(); }
+    if (note){ note.textContent = scatter ? 'Export draws ' + DITHER_EXPORT_NAMES[sel.value] + ' in the two outer inks. The preview shows the live pattern.' : 'The exported image uses the pattern you see.'; }
+    setStatus(scatter ? 'EXPORT — ' + DITHER_EXPORT_NAMES[sel.value].toUpperCase() + ' ON THE SAVED IMAGE' : 'EXPORT — AS SHOWN');
+  });
+})();
+function hexOf(c){
+  var s = '#';
+  for (var i = 0; i < 3; i++){ var v = Math.round(Math.max(0, Math.min(1, c[i])) * 255); s += (v < 16 ? '0' : '') + v.toString(16); }
+  return s;
+}
 function runExport(){
   var t = exportTarget;
   var cw = canvas.clientWidth;
@@ -9755,9 +9824,38 @@ function runExport(){
   exporting = true;
   state.split = 0;
   var mime = FORMAT_MIME[exportFmt], qual = FORMAT_QUAL[exportFmt];
+  /* scatter export: render the piece smooth in greys, then diffuse it per dither cell in
+     the palette's two outer inks — the same two the live 2-ink pattern uses */
+  var scatter = state.screen === 3 && state.ditherExport && state.ditherExport !== 'live' && !frameImg;
+  if (scatter && !ditherCore){ loadDitherCore(); scatter = false; setStatus('EXPORT — SCATTER STILL LOADING; SAVED AS SHOWN'); }
+  var held = null, inks = null;
+  if (scatter){
+    var cc = effectiveCols();
+    inks = [hexOf(cc[1]), hexOf(cc[3])];
+    held = { pal: state.pal, cols: state.cols, screen: state.screen, pixel: state.pixel, dots: state.dots };
+    state.pal = 8; state.cols = [[0,0,0],[1/3,1/3,1/3],[2/3,2/3,2/3],[1,1,1]];
+    state.screen = 0; state.pixel = 1; state.dots = 0;
+  }
+  function scatterInto(w, h){
+    var k = w / cw, cell = Math.max(held.pixel <= 1.5 ? 1 : held.pixel * k, 3);
+    var sw = Math.max(1, Math.round(w / cell)), sh = Math.max(1, Math.round(h / cell));
+    var small = document.createElement('canvas'); small.width = sw; small.height = sh;
+    var sx = small.getContext('2d', { willReadFrequently: true });
+    sx.imageSmoothingQuality = 'high';
+    sx.drawImage(canvas, 0, 0, sw, sh);
+    var img = sx.getImageData(0, 0, sw, sh);
+    var out = ditherCore.ditherImage({ data: img.data, width: sw, height: sh },
+      { algorithm: state.ditherExport, foreground: inks[0], background: inks[1], brightness: (state.thresh - 0.5) * 100 });
+    img.data.set(out.data); sx.putImageData(img, 0, 0);
+    var big = document.createElement('canvas'); big.width = w; big.height = h;
+    var bx = big.getContext('2d'); bx.imageSmoothingEnabled = false;
+    bx.drawImage(small, 0, 0, w, h);
+    return big.toDataURL(mime, qual);
+  }
   function attempt(w, h){
     canvas.width = w; canvas.height = h;
     render(w / cw);                          /* dpr rule: k = exportW / clientW */
+    if (scatter){ return scatterInto(w, h); }
     if (typeof frameImg !== 'undefined' && frameImg){
       var oc = document.createElement('canvas'); oc.width = w; oc.height = h;
       drawFrameInto(oc);                     /* composite the framed post on export too */
@@ -9773,6 +9871,7 @@ function runExport(){
     try { data = attempt(W, H); } catch(e){ data = ''; }
   }
   state.split = oldSplit;
+  if (held){ state.pal = held.pal; state.cols = held.cols; state.screen = held.screen; state.pixel = held.pixel; state.dots = held.dots; }
   canvas.width = ow; canvas.height = oh;
   try { render(screenK()); } catch(e){}
   exporting = false;
@@ -11156,6 +11255,33 @@ window.FluidStudio={
       setTextDock(true);
       if(mode==='text'){if(!state.text){applyTextState('fluid',0,'0d0d10');}if(textInput){textInput.focus();}}
       else{var b=document.getElementById('logoBtn');if(b){b.focus();}}
+    } else if(mode==='dither'){
+      /* the old Dither page, as a Studio start: the sample photo, straight (no melt), on
+         the dither screen in black and white. Load your own from Source. */
+      loadDitherCore();
+      openSourcePanel(true);
+      var sample=new Image();
+      sample.onload=function(){
+        var go=function(){
+          addUserSource(sample,sample.src,sample.naturalWidth/sample.naturalHeight);
+          state.mix=1;state.liq=0;state.screen=3;state.pixel=1;state.dots=0;
+          state.ditherStyle=1;state.ditherInks=2;state.thresh=0.5;state.grain=0;
+          state.pal=8;state.cols=[[0,0,0],[0,0,0],[0.5,0.5,0.5],[1,1,1]];
+          state.material=0;state.substrate=0;state.lens=0;state.sym=0;
+          state.field2=0;state.blend=0;state.layerMix=0;state.field3=0;state.blend2=0;state.layerMix2=0;
+          state.playing=false;
+          state.split=0;syncSplit();   /* the compare handle is still there to drag in */
+          setAspect(sample.naturalWidth/sample.naturalHeight);
+          syncControls();updateExportSpec();resize();requestRender();
+          setStatus('DITHER A PHOTO — pick a style and inks, or load your own photo');
+        };
+        /* decode() can stay pending in a tab that is not being painted; onload already means the pixels are here */
+        var started=false,once=function(){if(!started){started=true;go();}};
+        if(sample.decode){sample.decode().then(once,once);}
+        setTimeout(once,250);
+      };
+      sample.onerror=function(){setStatus('PHOTO — choose Load photo, paste, or drop an image');};
+      sample.src='assets/anthurium.png';
     } else if(mode==='photo'||mode==='camera'){
       var section=document.querySelector('section[data-nav="image"]');
       if(section&&typeof openSheetFor==='function'){openSheetFor(section);}
@@ -11196,14 +11322,15 @@ window.FluidStudio={
   if (nav){ status = document.createElement('span'); status.className = 'dockStatus'; status.setAttribute('aria-live', 'off'); nav.appendChild(status); }
   var frameLabel = null;
   if (card && card.parentNode){ frameLabel = document.createElement('div'); frameLabel.className = 'dockFrameLabel'; frameLabel.setAttribute('aria-hidden', 'true'); card.parentNode.insertBefore(frameLabel, card); }
-  var AR_NAMES = [[0.5625,'9:16'],[0.8,'4:5'],[1,'1:1'],[1.25,'5:4'],[1.5,'3:2'],[1.7778,'16:9']];
+  var AR_NAMES = [[0.5625,'9:16'],[0.8,'4:5'],[1,'1:1'],[1.25,'5:4'],[1.3333,'4:3'],[1.5,'3:2'],[1.7778,'16:9']];
   function arName(ar){ for (var i = 0; i < AR_NAMES.length; i++){ if (Math.abs(AR_NAMES[i][0] - ar) < 0.01){ return AR_NAMES[i][1]; } } return (Math.round(ar * 100) / 100) + ':1'; }
   function describe(){
     if (!root.classList.contains('studio-dock')){ return; }
-    var ar = (typeof state !== 'undefined' && state && state.ar) ? +state.ar : 1;
+    var st = window.FluidStudio && window.FluidStudio.getState ? window.FluidStudio.getState() : null;
+    var ar = st && st.ar ? +st.ar : 1;
     if (frameLabel && canvasEl){ frameLabel.textContent = 'Frame  ·  ' + arName(ar); frameLabel.style.width = canvasEl.getBoundingClientRect().width + 'px'; }
     if (status && canvasEl){
-      var seed = (typeof state !== 'undefined' && state && state.seed != null) ? Math.round(state.seed) : '';
+      var seed = st && st.seed != null ? Math.round(st.seed) : '';
       status.textContent = 'Seed ' + seed + '  ·  ' + canvasEl.width + ' × ' + canvasEl.height + ' preview';
     }
   }
@@ -11237,6 +11364,7 @@ window.FluidStudio={
   document.addEventListener('click', function(){ setTimeout(describe, 60); }, true);
   document.addEventListener('input', function(){ setTimeout(describe, 60); }, true);
   window.addEventListener('resize', function(){ setTimeout(describe, 60); });
+  if (canvasEl && window.MutationObserver){ new MutationObserver(function(){ setTimeout(describe, 30); }).observe(canvasEl, { attributes: true, attributeFilter: ['style', 'width', 'height'] }); }
   apply();
   setTimeout(describe, 400);
 })();

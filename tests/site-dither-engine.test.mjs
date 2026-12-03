@@ -94,3 +94,21 @@ test("the docked studio layout is scoped to wide screens and never touches embed
     }
   }
 });
+
+test("dithering lives in the Studio: /dither redirects, the mode exists, and scatter export uses dither-core", async () => {
+  const redirect = await readFile(SITE + "dither.html", "utf8");
+  assert.match(redirect, /url=studio\.html\?mode=dither/);
+  assert.match(redirect, /location\.replace\('studio\.html\?mode=dither'/);
+  const bridge = await readFile(SITE + "studio-bridge.js", "utf8");
+  assert.match(bridge, /text\|logo\|photo\|camera\|dither/);
+  const studio = await readFile(SITE + "studio.html", "utf8");
+  assert.ok(studio.includes("mode==='dither'"), "dither start mode");
+  assert.ok(studio.includes("import('./dither-core.js')"), "scatter export loads the shared core");
+  assert.ok(studio.includes("uniform vec3  u_photoAdj;"), "photo brightness, contrast and invert");
+  for (const value of ["floyd", "atkinson", "jarvis", "stucki", "burkes", "sierra", "threshold"]) {
+    assert.ok(studio.includes(`<option value="${value}">`), value);
+  }
+  for (const page of ["index.html", "photo.html", "backgrounds.html", "developers.html", "studio.html"]) {
+    assert.ok(!(await readFile(SITE + page, "utf8")).includes("dither.html"), `${page} still links the old page`);
+  }
+});

@@ -64,7 +64,7 @@ test('invalid public input preserves the previous output', async () => {
   const root = await fixture();
   try {
     await write(root, '.public/previous.txt', 'keep previous build');
-    await write(root, 'site/dither.js', 'const leaked = "/Users/example/private";');
+    await write(root, 'site/dither-core.js', 'const leaked = "/Users/example/private";');
     await assert.rejects(buildSite({ rootDir: root }), /Private filesystem reference/);
     assert.equal(await readFile(path.join(root, '.public/previous.txt'), 'utf8'), 'keep previous build');
   } finally { await rm(root, { recursive: true, force: true }); }
