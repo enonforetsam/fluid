@@ -76,3 +76,21 @@ test("the house mix names real looks, real styles, and leaves finished looks alo
     assert.match(await readFile(SITE + page, "utf8"), /<script src="dither-mix\.js"><\/script>/, page);
   }
 });
+
+test("the docked studio layout is scoped to wide screens and never touches embeds", async () => {
+  const studio = await readFile(SITE + "studio.html", "utf8");
+  assert.match(studio, /<style id="studioDockStyles">/);
+  assert.ok(studio.includes("matchMedia('(min-width:1100px) and (min-height:560px)')"), "dock breakpoint");
+  assert.ok(studio.includes("if (root.classList.contains('embed')){ return; }"), "embeds keep the bare canvas");
+  // Every docked rule is behind the class the script sets, so phones and Present mode are unchanged.
+  const css = studio.slice(studio.indexOf('<style id="studioDockStyles">'), studio.indexOf("</style>", studio.indexOf('<style id="studioDockStyles">')));
+  for (const rule of css.replace(/\/\*[\s\S]*?\*\//g, "").split("}")) {
+    const selector = rule.split("{")[0].trim();
+    if (!selector || selector.startsWith("@media") || selector.startsWith("<style")) continue;
+    for (const part of selector.split(",")) {
+      const s = part.trim().replace(/^@media[^{]*\{/, "").trim();
+      if (!s) continue;
+      assert.ok(/html\.studio-(dock|present)|^\.dockBtn|^\.dockFrameLabel|^#studioGlobalNav \.dockStatus/.test(s), `unscoped docked rule: ${s}`);
+    }
+  }
+});
