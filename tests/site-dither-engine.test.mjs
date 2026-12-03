@@ -82,6 +82,7 @@ test("the docked studio layout is scoped to wide screens and never touches embed
   assert.match(studio, /<style id="studioDockStyles">/);
   assert.ok(studio.includes("matchMedia('(min-width:1100px) and (min-height:560px)')"), "dock breakpoint");
   assert.ok(studio.includes("if (root.classList.contains('embed')){ return; }"), "embeds keep the bare canvas");
+  assert.ok(!studio.includes("dockPresent") && !studio.includes("studio-present"), "no panel-free Present view on wide screens");
   // Every docked rule is behind the class the script sets, so phones and Present mode are unchanged.
   const css = studio.slice(studio.indexOf('<style id="studioDockStyles">'), studio.indexOf("</style>", studio.indexOf('<style id="studioDockStyles">')));
   for (const rule of css.replace(/\/\*[\s\S]*?\*\//g, "").split("}")) {
@@ -90,7 +91,7 @@ test("the docked studio layout is scoped to wide screens and never touches embed
     for (const part of selector.split(",")) {
       const s = part.trim().replace(/^@media[^{]*\{/, "").trim();
       if (!s) continue;
-      assert.ok(/html\.studio-(dock|present)|^\.dockBtn|^\.dockFrameLabel|^#studioGlobalNav \.dockStatus/.test(s), `unscoped docked rule: ${s}`);
+      assert.ok(/html\.studio-dock|^\.dockBtn|^\.dockFrameLabel|^#studioGlobalNav \.dockStatus/.test(s), `unscoped docked rule: ${s}`);
     }
   }
 });

@@ -2311,7 +2311,7 @@
   /* ---------- docked studio (wide screens): a top bar, a library on the left, the artwork on
      an artboard in a neutral workspace, an inspector on the right and a thin status bar.
      Everything is scoped to html.studio-dock, which the script below sets from 1100px wide;
-     smaller screens and Present mode keep the full-bleed layout above untouched. ---------- */
+     smaller screens keep the full-bleed layout above untouched. ---------- */
   html.studio-dock{--dock-top:48px;--dock-bottom:28px;--dock-left:248px;--dock-right:328px;
     --dock-bg:#0b0b0b;--dock-work:#151515;--dock-line:#262626;--dock-ink:#ffffff;--dock-soft:#b3b3b3;--dock-faint:#8f8f8f}
   html.studio-dock body{background:var(--dock-work)}
@@ -2367,14 +2367,13 @@
     font:inherit;font-size:11px;letter-spacing:.06em;line-height:1;border-radius:6px;cursor:pointer;white-space:nowrap;
     color:var(--dock-ink,#fff);background:transparent;border:1px solid var(--dock-line,#262626);box-shadow:none;background-image:none;text-shadow:none;
   }
-  html.studio-dock .dockBtn,html.studio-present .dockBtn{display:inline-flex}
+  html.studio-dock .dockBtn{display:inline-flex}
   html.studio-dock .dockBtn.primary{background:#fff;color:#000;border-color:#fff}
   @media (hover:hover) and (pointer:fine){
     .dockBtn:hover{background:#1f1f1f;background-image:none;box-shadow:none}
     html.studio-dock .dockBtn.primary:hover{background:#d9d9d9;border-color:#d9d9d9}
   }
   .dockBtn:focus-visible{outline:2px solid #fff;outline-offset:2px}
-  html.studio-present #dockExport{display:none}
   /* the status line drops under the bar, centred over the workspace */
   html.studio-dock:not(.embed) .wrap #canvasChips #toast{
     left:var(--dock-left) !important;right:var(--dock-right) !important;top:calc(100% + 10px) !important;width:max-content !important;max-width:calc(100vw - var(--dock-left) - var(--dock-right) - 32px);margin:0 auto !important;
@@ -11296,12 +11295,11 @@ window.FluidStudio={
 </script>
 <script>
 /* ---------- docked studio: switches the wide-screen layout on and off, adds the bar's
-   Present and Export buttons, labels the artboard and keeps the status line current.
-   Present (Cmd/Ctrl + \) hides the panels and returns to the full-bleed view. ---------- */
+   Export button, labels the artboard and keeps the status line current. There is no
+   panel-free view on wide screens: the docked layout is the Studio. ---------- */
 (function(){
   var root = document.documentElement;
   if (root.classList.contains('embed')){ return; }
-  var KEY = 'fluid:present';
   var wide = window.matchMedia ? window.matchMedia('(min-width:1100px) and (min-height:560px)') : null;
   var chips = document.getElementById('canvasChips');
   var nav = document.getElementById('studioGlobalNav');
@@ -11309,16 +11307,13 @@ window.FluidStudio={
   var wrap = document.querySelector('.wrap');
   var canvasEl = document.getElementById('cv');
   if (!chips || !wide){ return; }
-  /* Present lasts for this tab only: every new visit opens docked. A choice remembered from
-     an earlier visit is cleared, since it made the Studio open full-bleed with no panels. */
-  try { localStorage.removeItem(KEY); } catch(e){}
-  function present(){ try { return sessionStorage.getItem(KEY) === 'on'; } catch(e){ return false; } }
+  /* an earlier version had a Present mode stored under this key; clear what it left behind */
+  try { localStorage.removeItem('fluid:present'); sessionStorage.removeItem('fluid:present'); } catch(e){}
   function button(id, label, title){
     var b = document.createElement('button');
     b.type = 'button'; b.id = id; b.className = 'dockBtn'; b.textContent = label; b.title = title;
     chips.appendChild(b); return b;
   }
-  var presentBtn = button('dockPresent', 'Present', 'Hide the panels (Cmd or Ctrl + \\)');
   var exportBtn = button('dockExport', 'Export', 'Size and output');
   exportBtn.classList.add('primary');
   var status = null;
@@ -11338,21 +11333,12 @@ window.FluidStudio={
     }
   }
   function apply(){
-    var dock = wide.matches && !present();
+    var dock = wide.matches;
     root.classList.toggle('studio-dock', dock);
-    root.classList.toggle('studio-present', wide.matches && !dock);
-    presentBtn.textContent = dock ? 'Present' : 'Edit';
-    presentBtn.title = dock ? 'Hide the panels (Cmd or Ctrl + \\)' : 'Show the panels (Cmd or Ctrl + \\)';
-    presentBtn.setAttribute('aria-pressed', dock ? 'false' : 'true');
     if (dock && wrap){ wrap.removeAttribute('data-sheet'); wrap.removeAttribute('data-closing'); }
     window.dispatchEvent(new Event('resize'));
     describe();
   }
-  function togglePresent(){
-    try { if (present()){ sessionStorage.removeItem(KEY); } else { sessionStorage.setItem(KEY, 'on'); } } catch(e){}
-    apply();
-  }
-  presentBtn.addEventListener('click', togglePresent);
   exportBtn.addEventListener('click', function(){
     var sec = document.querySelector('.panel section[data-nav="export"][data-collapsed]') || document.querySelector('.panel section[data-nav="export"]');
     if (!sec){ return; }
@@ -11360,9 +11346,6 @@ window.FluidStudio={
     if (sec.classList.contains('collapsed') && title){ title.click(); }
     sec.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
-  window.addEventListener('keydown', function(e){
-    if ((e.key === '\\' || e.code === 'Backslash') && (e.metaKey || e.ctrlKey) && wide.matches){ e.preventDefault(); togglePresent(); }
-  }, true);
   if (wide.addEventListener){ wide.addEventListener('change', apply); } else if (wide.addListener){ wide.addListener(apply); }
   document.addEventListener('click', function(){ setTimeout(describe, 60); }, true);
   document.addEventListener('input', function(){ setTimeout(describe, 60); }, true);
