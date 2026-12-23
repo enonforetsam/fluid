@@ -6,10 +6,10 @@ const DEFAULT_ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const SITE_FILES = Object.freeze([
   'index.html', 'studio.html', 'photo.html', 'backgrounds.html', 'developers.html', 'dither.html',
   'styles.css', 'explore.css',
-  'app.js', 'engine.js', 'explore.js', 'pixel-hero.js', 'pixel-hero-points.js', 'catalogue.js', 'studio-bridge.js',
-  'dither-core.js', 'dither-mode.js', 'dither-mix.js', 'legacy-links.js',
+  'app.js', 'engine.js', 'explore.js', 'catalogue.js', 'studio-bridge.js',
+  'dither-core.js', 'dither-mix.js', 'legacy-links.js',
   'catalogue.json', 'favicon.svg',
-  'assets/anthurium.png', 'assets/fluid-wordmark.svg', 'assets/fluid-pixels.svg',
+  'assets/anthurium.png', 'assets/fluid-wordmark.svg',
   'assets/fonts/dm-sans-latin-variable.woff2', 'assets/fonts/space-grotesk-latin-variable.woff2',
   'assets/fonts/OFL-DM-Sans.txt', 'assets/fonts/OFL-Space-Grotesk.txt', 'assets/fonts/SOURCES.md',
   'vendor/fluid-core/README.md', 'vendor/fluid-core/LICENSE',

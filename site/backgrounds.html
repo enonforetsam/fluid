@@ -197,7 +197,8 @@
   .fluidNav{position:fixed;inset:0 0 auto;z-index:20;display:flex;gap:4px;align-items:center;padding:4px clamp(12px,3vw,32px);background:rgba(16,17,19,.96);border-bottom:1px solid rgba(255,255,255,.15);color:#f0efeb;font:12px/1.3 var(--sans)}
   .fluidNav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;text-decoration:none;border-radius:8px;white-space:nowrap}
   .fluidNav a:first-child{font-weight:700}.fluidNav a:hover{background:rgba(255,255,255,.09)}.fluidNav a:active{background:rgba(255,255,255,.17)}
-  .fluidNav a:focus-visible{outline:2px solid #ff986f;outline-offset:-2px}
+  .fluidNav a:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+  .sw span{max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .fluidNav span{margin-left:auto;opacity:.55;text-transform:uppercase;font:10px var(--mono);letter-spacing:.14em}
   .templateLabel{padding:16px clamp(20px,5vw,64px) 0;font:10px var(--mono);letter-spacing:.12em;opacity:.6}
   .panel button,.panel .btns a{min-height:44px}.sliders input{min-height:44px}.panel .btns a{display:flex;align-items:center;justify-content:center}
@@ -211,7 +212,7 @@
 <body>
 <fluid-bg id="bg" base="studio.html" fixed preset="mist" blur="24" dim="0.4"></fluid-bg>
 
-<nav class="fluidNav" aria-label="Fluid pages"><a href="index.html">← Explore</a><a href="studio.html">Studio</a><a href="developers.html">Developers</a><span>Backgrounds</span></nav>
+<nav class="fluidNav" aria-label="Fluid pages"><a href="index.html">← All backgrounds</a><a href="studio.html">Studio</a><a href="developers.html">Developers</a><span>Page preview</span></nav>
 <div class="templateLabel">WEBSITE TEMPLATE PREVIEW</div>
 
 <header class="nav" aria-label="Example site navigation">
@@ -306,7 +307,20 @@
   var PRESETS = (window.FluidBg && window.FluidBg.PRESETS) || {};
   var names = Object.keys(PRESETS);
   var bg = document.getElementById('bg');
-  var state = { preset: 'mist', blur: 24, dim: 0.4, tone: 'dark', template: 'saas' };
+  var state = { preset: 'mist', blur: 24, dim: 0.4, tone: 'dark', template: 'saas', look: false };
+  /* A look chosen on the homepage arrives as ?look=<id>&p=<share slots>&blur=&dim=. It joins the
+     presets as one more swatch; only digits, dots, commas and minus signs are accepted as slots. */
+  var query = new URLSearchParams(location.search);
+  var LOOK = null;
+  (function(){
+    var slots = query.get('p') || '', id = query.get('look') || '';
+    if (!/^-?\d[\d.,-]{20,400}$/.test(slots) || slots.split(',').length < 12 || !/^[a-z0-9-]{1,40}$/.test(id)){ return; }
+    LOOK = { id: id, name: id.replace(/-/g, ' '), hash: '#p=' + slots, tip: 'the background you chose on the homepage' };
+    state.look = true;
+    var blur = parseInt(query.get('blur'), 10), dim = parseFloat(query.get('dim'));
+    if (blur >= 0 && blur <= 80){ state.blur = blur; }
+    if (dim >= 0 && dim <= 0.8){ state.dim = Math.round(dim * 100) / 100; }
+  })();
   var TEMPLATES = ['saas', 'portfolio', 'launch', 'agency'];
   /* the nav is part of the example too: it should belong to the page it sits on */
   var NAV = {
@@ -327,16 +341,18 @@
 
   function dimColor(){ return state.tone === 'light' ? '#fff' : '#000'; }
   function snippet(){
-    var attrs = ' fixed base="' + new URL('studio.html', location.href).href + '" preset="' + state.preset + '"';
+    var attrs = ' fixed base="' + new URL('studio.html', location.origin + location.pathname).href + '" ' +
+      (state.look ? 'hash="' + LOOK.hash + '"' : 'preset="' + state.preset + '"');
     if (state.blur > 0){ attrs += ' blur="' + state.blur + '"'; }
     if (state.dim > 0){ attrs += ' dim="' + state.dim + '"'; }
     if (state.dim > 0 && state.tone === 'light'){ attrs += ' dim-color="#fff"'; }
-    return '<script src="' + new URL('vendor/studio-assets/fluid-bg.iife.js', location.href).href + '"><\/script>\n' +
+    return '<script src="' + new URL('vendor/studio-assets/fluid-bg.iife.js', location.origin + location.pathname).href + '"><\/script>\n' +
       '<fluid-bg' + attrs + '></fluid-bg>\n' +
       '<style>html, body { background: transparent }</style>';
   }
   function apply(){
-    bg.setAttribute('preset', state.preset);
+    if (state.look){ bg.setAttribute('hash', LOOK.hash); bg.removeAttribute('preset'); }
+    else { bg.removeAttribute('hash'); bg.setAttribute('preset', state.preset); }
     bg.setAttribute('blur', String(state.blur));
     bg.setAttribute('dim', String(state.dim));
     bg.setAttribute('dim-color', dimColor());
@@ -346,14 +362,15 @@
     Array.prototype.forEach.call(document.querySelectorAll('.templates button'), function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-template') === state.template ? 'true' : 'false'); });
     document.getElementById('code').textContent = snippet();
     var p = PRESETS[state.preset];
-    document.getElementById('studio').href = 'studio.html' + (p ? p.hash : '');
+    document.getElementById('studio').href = 'studio.html' + (state.look ? LOOK.hash : p ? p.hash : '');
     Array.prototype.forEach.call(swatches.children, function(b){
-      b.setAttribute('aria-pressed', b.getAttribute('data-preset') === state.preset ? 'true' : 'false');
+      var on = state.look ? b.hasAttribute('data-look') : b.getAttribute('data-preset') === state.preset;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     Array.prototype.forEach.call(document.querySelectorAll('.tone button'), function(b){
       b.setAttribute('aria-pressed', b.getAttribute('data-tone') === state.tone ? 'true' : 'false');
     });
-    try { history.replaceState(null, '', '#' + state.preset + '/' + state.blur + '/' + state.dim + '/' + state.tone + '/' + state.template); } catch(e){}
+    try { history.replaceState(null, '', '#' + (state.look ? 'look' : state.preset) + '/' + state.blur + '/' + state.dim + '/' + state.tone + '/' + state.template); } catch(e){}
   }
   function swatch(name){
     var p = PRESETS[name];
@@ -365,12 +382,23 @@
     var s = document.createElement('span'); s.textContent = name;
     b.appendChild(i); b.appendChild(s);
     b.addEventListener('click', function(){
-      state.preset = name;
+      state.preset = name; state.look = false;
       if (p.tone !== state.tone){ state.tone = p.tone; }
       apply();
       status.textContent = name.toUpperCase() + ' — ' + p.tip;
     });
     return b;
+  }
+  if (LOOK){
+    var chosen = document.createElement('button');
+    chosen.type = 'button'; chosen.className = 'sw'; chosen.setAttribute('data-look', LOOK.id); chosen.setAttribute('aria-pressed', 'true');
+    chosen.title = LOOK.tip;
+    var art = document.createElement('i');
+    art.style.background = 'center / cover url("assets/look-thumbnails/' + LOOK.id + '.webp")';
+    var label = document.createElement('span'); label.textContent = LOOK.name;
+    chosen.appendChild(art); chosen.appendChild(label);
+    chosen.addEventListener('click', function(){ state.look = true; state.tone = 'dark'; apply(); status.textContent = LOOK.name.toUpperCase() + ' — ' + LOOK.tip; });
+    swatches.appendChild(chosen);
   }
   names.forEach(function(n){ swatches.appendChild(swatch(n)); });
 
@@ -390,7 +418,7 @@
       if (tone === state.tone){ return; }
       state.tone = tone;
       /* a preset made for the other tone would fight the text: pick that tone's first */
-      if (PRESETS[state.preset] && PRESETS[state.preset].tone !== tone){
+      if (!state.look && PRESETS[state.preset] && PRESETS[state.preset].tone !== tone){
         for (var i = 0; i < names.length; i++){ if (PRESETS[names[i]].tone === tone){ state.preset = names[i]; break; } }
       }
       apply();
@@ -408,12 +436,13 @@
 
   /* a shared link restores the exact treatment: #preset/blur/dim/tone */
   var m = /^#([a-z]+)\/(\d+)\/([\d.]+)\/(dark|light)(?:\/(saas|portfolio|launch|agency))?$/.exec(location.hash);
-  if (m && PRESETS[m[1]]){
-    state.preset = m[1]; state.blur = Math.min(80, parseInt(m[2], 10) || 0);
+  if (m && (PRESETS[m[1]] || (m[1] === 'look' && LOOK))){
+    if (m[1] === 'look'){ state.look = true; } else { state.preset = m[1]; state.look = false; }
+    state.blur = Math.min(80, parseInt(m[2], 10) || 0);
     state.dim = Math.min(0.8, parseFloat(m[3]) || 0); state.tone = m[4]; if (m[5]){ state.template = m[5]; }
-    document.getElementById('blur').value = state.blur; document.getElementById('blurOut').textContent = String(state.blur);
-    document.getElementById('dim').value = state.dim; document.getElementById('dimOut').textContent = String(state.dim);
   }
+  document.getElementById('blur').value = state.blur; document.getElementById('blurOut').textContent = String(state.blur);
+  document.getElementById('dim').value = state.dim; document.getElementById('dimOut').textContent = String(state.dim);
   document.querySelectorAll('.nav a, .hero a, .waitlist button').forEach(function(action){
     action.addEventListener('click', function(event){
       event.preventDefault();

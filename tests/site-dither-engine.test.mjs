@@ -72,9 +72,10 @@ test("the house mix names real looks, real styles, and leaves finished looks alo
     // Paint, metal, paper and print looks are the point of those looks; they stay as designed.
     assert.ok(!["paint-paper", "surfaces-street", "print-pixels"].includes(look.collection), id);
   }
-  for (const page of ["index.html", "studio.html"]) {
-    assert.match(await readFile(SITE + page, "utf8"), /<script src="dither-mix\.js"><\/script>/, page);
-  }
+  // The Studio opens these looks as dithers. The homepage shows every background as designed,
+  // because that is what the embed draws.
+  assert.match(await readFile(SITE + "studio.html", "utf8"), /<script src="dither-mix\.js"><\/script>/);
+  assert.ok(!(await readFile(SITE + "index.html", "utf8")).includes("dither-mix.js"));
 });
 
 test("the docked studio layout is scoped to wide screens and never touches embeds", async () => {
